@@ -5,10 +5,13 @@ const { join, resolve } = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { execFileSync, spawn } = require('node:child_process')
 const { _electron, chromium } = require('playwright')
+const { expect } = require('@playwright/test')
 
-const installerDir = resolve(process.argv[2])
+const published = process.argv[2] === '--published'
 const installed = resolve(process.argv[3])
-const name = 'MixStream-Windows-Setup-1.0.1.exe'
+const expectedVersion = process.argv[4] ?? '1.0.1'
+assert.match(expectedVersion, /^\d+\.\d+\.\d+$/)
+const name = 'MixStream-Windows-Setup-' + expectedVersion + '.exe'
 const feedPort = 48901
 
 async function controlWindow(child) {
@@ -26,7 +29,7 @@ async function controlWindow(child) {
   return chromium.connectOverCDP(endpoint)
 }
 
-async function run() {
+async function startTestFeed(installerDir) {
   const fullInstaller = join(installerDir, name)
   assert.ok(statSync(fullInstaller).size > 50 * 1024 * 1024)
   const server = createServer((request, response) => {
@@ -43,6 +46,11 @@ async function run() {
     createReadStream(path).pipe(response)
   })
   await new Promise((resolveListen, rejectListen) => server.once('error', rejectListen).listen(feedPort, '127.0.0.1', resolveListen))
+  return server
+}
+
+async function run() {
+  const server = published ? undefined : await startTestFeed(resolve(process.argv[2]))
   let electron, browser, child, appOutput = ''
   try {
     child = spawn(installed, ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], {
@@ -61,12 +69,12 @@ async function run() {
     await page.getByRole('dialog').getByRole('button', { name: 'Zapisz', exact: true }).click()
     await page.getByRole('heading', { name: 'Próba aktualizacji' }).waitFor()
     await page.evaluate(() => window.mixstreamDesktop.settings({ closeToTray: true }))
-    await page.evaluate(() => window.mixstreamDesktop.update('check'))
-    await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).update.status === 'available',
-      null, { timeout: 30000 })
+    await page.getByRole('button', { name: 'Ustawienia', exact: true }).click()
+    await page.getByRole('button', { name: 'Sprawdź aktualizacje', exact: true }).click()
+    const updateStatus = () => page.evaluate(async () => (await window.mixstreamDesktop.config()).update)
+    await expect.poll(updateStatus, { timeout: 30000 }).toMatchObject({ status: 'available', latest: expectedVersion })
     await page.evaluate(() => window.mixstreamDesktop.update('download'))
-    await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).update.status === 'downloaded',
-      null, { timeout: 90000 })
+    await expect.poll(updateStatus, { timeout: 90000 }).toMatchObject({ status: 'downloaded' })
     const installation = await page.evaluate(() => window.mixstreamDesktop.update('install'))
       .catch(() => undefined)
     if (installation) assert.equal(installation.status, 'installing', appOutput)
@@ -82,10 +90,10 @@ async function run() {
     let version = ''
     while (Date.now() < deadline) {
       try { version = readVersion() } catch { /* Installer may be replacing the file. */ }
-      if (/^1\.0\.1(?:\.0)?$/.test(version)) break
+      if (version === expectedVersion || version === expectedVersion + '.0') break
       await delay(1500)
     }
-    assert.match(version, /^1\.0\.1(?:\.0)?$/)
+    assert.ok(version === expectedVersion || version === expectedVersion + '.0', 'Installed version: ' + version)
     await delay(7000)
     // The test runner owns both installed copies. Stop the automatic relaunch before attaching Playwright.
     execFileSync('powershell.exe', ['-NoProfile', '-Command',
@@ -96,16 +104,22 @@ async function run() {
     const upgraded = await electron.firstWindow()
     await upgraded.getByRole('heading', { name: /Jedna kolejka/ }).waitFor()
     const next = await upgraded.evaluate(() => window.mixstreamDesktop.config())
-    assert.equal(next.update.current, '1.0.1')
+    assert.equal(next.update.current, expectedVersion)
     assert.equal(next.settings.closeToTray, true)
     await upgraded.getByRole('button', { name: 'Próba aktualizacji', exact: true }).first().waitFor()
-    console.log('Verified signed NSIS update 1.0.0 → 1.0.1 and persistence of a local playlist and settings')
+    if (published) {
+      const result = await upgraded.evaluate(() => window.mixstreamDesktop.update('check'))
+      assert.equal(result.status, 'current')
+      assert.equal(result.latest, expectedVersion)
+    }
+    console.log('Verified signed Windows update 1.0.0 → ' + expectedVersion +
+      (published ? ' via GitHub Releases' : ' via the local test feed') + ', preserving the local playlist and settings')
   } finally {
     await electron?.close()
     await browser?.close()
     if (child?.exitCode === null) child.kill()
-    server.closeAllConnections()
-    server.close()
+    server?.closeAllConnections()
+    server?.close()
   }
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

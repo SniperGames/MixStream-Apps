@@ -1,0 +1,101 @@
+name: Publish Windows update
+
+on:
+  push:
+    branches: ['release/windows-[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-windows-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify the tested release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#release/windows-}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$version" = "$(node -p "require('./package.json').version")"
+          tag="windows-preview-$version"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir verified-release \
+            -p latest.yml -p latest.yml.sig -p "MixStream-Windows-Setup-$version.exe"
+          node - "$version" <<'JS'
+          const assert = require('node:assert/strict')
+          const { createHash, createPublicKey } = require('node:crypto')
+          const { createReadStream, readFileSync } = require('node:fs')
+          const { verifyManifest } = require('./apps/windows/updates.cjs')
+          const folder = 'verified-release/'
+          const key = createPublicKey(readFileSync('apps/windows/update-public.pem'))
+          const manifest = verifyManifest(readFileSync(folder + 'latest.yml'), readFileSync(folder + 'latest.yml.sig'), key)
+          assert.equal(manifest.version, process.argv[2])
+          const hash = createHash('sha512')
+          createReadStream(folder + manifest.name)
+            .on('data', chunk => hash.update(chunk))
+            .on('end', () => assert.equal(hash.digest('base64'), manifest.sha512))
+          JS
+          printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Enable the published Windows update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          tag="windows-preview-$VERSION"
+          latest="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+          if [[ -n "$latest" && "$latest" != "$tag" ]]; then
+            [[ "$latest" =~ ^windows-preview-([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            minimum="${BASH_REMATCH[1]}"
+            test "$(printf '%s\n' "$minimum" "$VERSION" | sort -V | tail -n 1)" = "$VERSION"
+          fi
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest \
+            --title "MixStream Windows $VERSION"
+
+  live-update:
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Update the original published installer from GitHub Releases
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $installer = Join-Path $env:RUNNER_TEMP 'MixStream-Windows-Setup-1.0.0.exe'
+          $source = 'https://github.com/SniperGames/MixStream-Apps/releases/download/windows-preview-1.0.0'
+          curl.exe -fsSL --retry 3 "$source/MixStream-Windows-Setup-1.0.0.exe" -o $installer
+          $expected = ((Invoke-RestMethod "$source/SHA256SUMS.txt") -split '\s+')[0]
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected installer checksum' }
+          $dir = Join-Path $env:RUNNER_TEMP 'MixStreamLiveUpdate'
+          $process = Start-Process $installer -ArgumentList @('/S', "/D=$dir") -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
+          node apps/windows/update-smoke.cjs --published "$dir/MixStream.exe" $env:VERSION

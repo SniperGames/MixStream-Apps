@@ -19,6 +19,6 @@ Kompilacje testowe mogą wyświetlić ostrzeżenie SmartScreen, ponieważ instal
 
 Przekierowanie Supabase dla Windows to `http://127.0.0.1:43877/auth/callback`. Funkcja `get_my_public_playlist_id` sprawdza właściciela w istniejącym katalogu. Zmiany produkcyjnej bazy i konfiguracji wymagają uzgodnienia z właścicielem.
 
-Sekret `MIXSTREAM_WINDOWS_UPDATE_KEY` w GitHub Actions zawiera prywatny klucz Ed25519 w PEM zakodowany w Base64. Klucz publiczny znajduje się w `apps/windows/update-public.pem`. Workflow testuje instalator i może opublikować oznaczone wydanie testowe. Utrzymuj istniejący klucz przy kolejnych wydaniach.
+Sekret `MIXSTREAM_WINDOWS_UPDATE_KEY` w GitHub Actions zawiera prywatny klucz Ed25519 w PEM zakodowany w Base64. Klucz publiczny znajduje się w `apps/windows/update-public.pem`. Workflow buduje i testuje wydania Windows. Gałąź `release/windows-X.Y.Z` włącza gotowe wydanie `windows-preview-X.Y.Z` w aktualizatorze po weryfikacji podpisanego manifestu oraz instalatora. Kolejny test sprawdza aktualizację z publicznego wydania 1.0.0. Utrzymuj istniejący klucz przy kolejnych wydaniach.
 
 Odtwarzanie korzysta z osadzonych odtwarzaczy YouTube i SoundCloud. Dostępność utworów, ich uprawnienia do osadzenia i zachowanie multimediów zależą od źródeł. Android stanowi kolejny etap po weryfikacji Windows.
