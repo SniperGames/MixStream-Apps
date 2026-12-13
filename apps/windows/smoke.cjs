@@ -9,39 +9,35 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const code = '65000000-0000-4000-8000-000000000001'
   const api = 'https://cxcxzurtdyzefbqlijua.supabase.co'
   const authStorageKey = 'sb-cxcxzurtdyzefbqlijua-auth-token'
-  let authorize
-  let exchanged = false
-  await page.route(api + '/**', async route => {
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
-    const request = route.request()
-    const url = new URL(request.url())
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
-    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
-      const body = request.postDataJSON()
-      assert.equal(body.auth_code, code)
-      assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'), authorize.searchParams.get('code_challenge'))
-      exchanged = true
-      return route.fulfill({ headers, json: {
-        access_token: 'fixture', refresh_token: 'fixture-refresh', token_type: 'bearer', expires_in: 3600,
-        user: { id: accountId, email: 'test@example.invalid', aud: 'authenticated' },
-      } })
-    }
-    if (url.pathname === '/rest/v1/music_state') {
-      assert.equal(request.headers().authorization, 'Bearer fixture')
-      return route.fulfill({ headers, json: [{ version: 1, state: { playlists: [
-        { id: '55000000-0000-4000-8000-000000000001', name: 'Playlista z konta testowego', tracks: [] },
-      ] } }] })
-    }
-    return route.abort()
-  })
-  // Capture the browser handoff while leaving the installed app's callback and storage intact.
-  await electron.evaluate(({ shell }) => {
+  // The installed app forwards HTTPS through Electron's session rather than the page's network.
+  await electron.evaluate(({ session, shell }, { api, accountId }) => {
     shell.openExternal = async url => { globalThis.testAuthorizationUrl = url }
-  })
+    const profile = session.fromPartition('persist:mixstream')
+    const upstream = profile.fetch.bind(profile)
+    profile.fetch = async (request, options) => {
+      const url = new URL(request.url)
+      if (url.origin !== api) return upstream(request, options)
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+      if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
+        globalThis.testExchange = await request.json()
+        return Response.json({
+          access_token: 'fixture', refresh_token: 'fixture-refresh', token_type: 'bearer', expires_in: 3600,
+          user: { id: accountId, email: 'test@example.invalid', aud: 'authenticated' },
+        }, { headers })
+      }
+      if (url.pathname === '/rest/v1/music_state' && request.headers.get('authorization') === 'Bearer fixture') {
+        return Response.json([{ version: 1, state: { playlists: [
+          { id: '55000000-0000-4000-8000-000000000001', name: 'Playlista z konta testowego', tracks: [] },
+        ] } }], { headers })
+      }
+      return new Response(null, { status: 404, headers })
+    }
+  }, { api, accountId })
   await page.getByRole('button', { name: 'Zaloguj przez Google', exact: true }).click()
   const captureUrl = () => electron.evaluate(() => globalThis.testAuthorizationUrl)
   await expect.poll(captureUrl, { timeout: 10000 }).toMatch(/^https:\/\//)
-  authorize = new URL(await captureUrl())
+  const authorize = new URL(await captureUrl())
   assert.equal(authorize.origin, api)
   assert.equal(authorize.pathname, '/auth/v1/authorize')
   assert.equal(authorize.searchParams.get('provider'), 'google')
@@ -52,9 +48,12 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const response = await fetch(callbackUrl + '?code=' + code)
   assert.equal(response.status, 200)
   await response.text()
+  const captureExchange = () => electron.evaluate(() => globalThis.testExchange)
+  await expect.poll(captureExchange, { timeout: 10000 }).toMatchObject({ auth_code: code })
+  const { code_verifier: verifier } = await captureExchange()
+  assert.equal(createHash('sha256').update(verifier).digest('base64url'), authorize.searchParams.get('code_challenge'))
   await expect(page.getByText('Zsynchronizowano', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Playlista z konta testowego', exact: true }).first()).toBeVisible()
-  assert.ok(exchanged)
   const stored = await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key), authStorageKey)
   assert.equal(JSON.parse(stored).user.id, accountId)
   assert.equal(await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key + '-flows-code-verifier'), authStorageKey), null)
