@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const { _electron } = require('playwright')
+const { expect } = require('@playwright/test')
 const { resolve } = require('node:path')
 
 async function smoke() {
@@ -23,7 +24,9 @@ async function smoke() {
     await page.getByRole('button', { name: 'Ustawienia', exact: true }).click()
     await page.getByRole('heading', { name: 'Discord', exact: true }).waitFor()
     assert.equal(await page.getByRole('checkbox', { name: 'Udostępniaj aktywność słuchania' }).isChecked(), false)
-    await page.getByRole('checkbox', { name: 'Po zamknięciu okna przenieś MixStream do zasobnika' }).check()
+    const tray = page.getByRole('checkbox', { name: 'Po zamknięciu okna przenieś MixStream do zasobnika' })
+    await tray.click()
+    await expect(tray).toBeChecked()
     await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).settings.closeToTray)
     await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
     assert.equal(await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false)
