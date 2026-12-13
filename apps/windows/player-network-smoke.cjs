@@ -6,6 +6,7 @@ const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
 const exampleVideo = 'M7lc1UVf-VE'
+const playerFrame = 'iframe[src^="https://www.youtube-nocookie.com/embed/"]'
 const isProvider = url => /^https:\/\/(?:[^/]+\.)?(?:youtube(?:-nocookie)?\.com|ytimg\.com)\//i.test(url)
 const route = url => new URL(url).origin + new URL(url).pathname
 
@@ -88,9 +89,9 @@ async function run() {
     await page.reload()
     await expect(page.locator('.now-card')).toContainText('YouTube demo')
     try {
-      await page.locator('iframe[title="YouTube"]').waitFor({ timeout: 18000 })
-      const state = await page.evaluate(() => new Promise(resolveCheck => {
-        const frame = document.querySelector('iframe[title="YouTube"]')
+      await page.locator(playerFrame).waitFor({ timeout: 18000 })
+      const state = await page.evaluate(selector => new Promise(resolveCheck => {
+        const frame = document.querySelector(selector)
         const timer = setTimeout(() => finish('timeout'), 12000)
         function finish(value) {
           window.removeEventListener('message', receive)
@@ -112,7 +113,7 @@ async function run() {
         window.addEventListener('message', receive)
         const probe = setInterval(subscribe, 250)
         subscribe()
-      }))
+      }), playerFrame)
       console.log('Official player message:', JSON.stringify(state))
       assert.equal(state, 'ready')
       const requests = await electron.evaluate(() => globalThis.playerRequests)
@@ -123,7 +124,7 @@ async function run() {
       await controls.getByRole('button', { name: 'Odtwórz', exact: true }).click()
       const position = controls.getByRole('slider', { name: 'Pozycja odtwarzania' })
       await expect.poll(async () => Number(await position.inputValue()), { timeout: 8000 }).toBeGreaterThan(0.5).catch(async () => {
-        const player = page.frameLocator('iframe[title="YouTube"]')
+        const player = page.frameLocator(playerFrame)
         const text = await player.locator('body').innerText({ timeout: 5000 }).catch(() => '')
         console.log('Official player before direct click:', text.slice(0, 1300))
         const play = player.locator('.ytp-large-play-button')
@@ -135,8 +136,9 @@ async function run() {
     } finally {
       console.log('Player requests:', JSON.stringify(await electron.evaluate(() => globalThis.playerRequests)))
       console.log('Renderer errors:', JSON.stringify(issues.slice(0, 20)))
-      const player = page.frameLocator('iframe[title="YouTube"]')
+      const player = page.frameLocator(playerFrame)
       console.log('Official player view:', (await player.locator('body').innerText({ timeout: 4000 }).catch(() => '')).slice(0, 1700))
+      console.log('Official player error:', await player.locator('.ytp-error').textContent({ timeout: 3000 }).catch(() => ''))
       console.log('Player events:', JSON.stringify(await page.evaluate(() => window.playerEvents?.slice(-25))))
       console.log('Provider status:', await page.locator('.now-card').innerText())
     }
