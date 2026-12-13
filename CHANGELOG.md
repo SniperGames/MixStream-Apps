@@ -1,5 +1,12 @@
 # Historia zmian
 
+## Android 1.0.0
+
+- Instalowalny MixStream z mobilnym odtwarzaczem, playlistami i kolejką.
+- Logowanie Google w przeglądarce systemowej i synchronizacja z istniejącym kontem MixStream.
+- Kontrolki SoundCloud w powiadomieniach i na ekranie blokady.
+- Osobny kanał podpisanych aktualizacji APK.
+
 ## 1.0.2 — Windows
 
 - Naprawiono połączenie z oficjalnym odtwarzaczem YouTube w aplikacji Windows.

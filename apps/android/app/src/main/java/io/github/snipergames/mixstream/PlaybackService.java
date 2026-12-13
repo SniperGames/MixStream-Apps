@@ -42,7 +42,7 @@ public class PlaybackService extends Service {
             return;
         }
         media = value;
-        if (instance != null) instance.refresh();
+        if (instance != null) instance.refresh(false);
         else if (value.optBoolean("playing")) {
             try {
                 ContextCompat.startForegroundService(plugin.getContext(), new Intent(plugin.getContext(), PlaybackService.class));
@@ -94,7 +94,7 @@ public class PlaybackService extends Service {
         if ("play".equals(action) || "pause".equals(action) || "previous".equals(action) || "next".equals(action)) {
             send(action, -1);
         }
-        refresh();
+        refresh(action == null);
         return START_NOT_STICKY;
     }
 
@@ -104,7 +104,7 @@ public class PlaybackService extends Service {
         return new Notification.Action.Builder(icon, getString(title), target).build();
     }
 
-    private void refresh() {
+    private void refresh(boolean starting) {
         if (media == null) return;
         boolean playing = media.optBoolean("playing");
         boolean paused = media.optBoolean("paused");
@@ -135,16 +135,16 @@ public class PlaybackService extends Service {
             .addAction(action(android.R.drawable.ic_media_next, R.string.media_next, "next"))
             .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2))
             .build();
-        if (playing && !foreground) {
+        if ((playing || starting) && !foreground) {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(NOTIFICATION, notification);
             foreground = true;
         } else {
-            if (paused && foreground) {
-                stopForeground(STOP_FOREGROUND_DETACH);
-                foreground = false;
-            }
             getSystemService(NotificationManager.class).notify(NOTIFICATION, notification);
+        }
+        if (paused && foreground) {
+            stopForeground(STOP_FOREGROUND_DETACH);
+            foreground = false;
         }
     }
 

@@ -39,7 +39,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Locate the hosted Android SDK
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools/" -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$sdkmanager"
+          dirname "$sdkmanager" >> "$GITHUB_PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - run: npm test && npm run test:desktop && npm run build
       - run: npx cap sync android
