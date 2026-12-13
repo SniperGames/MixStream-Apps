@@ -39,6 +39,9 @@ async function run() {
         session: { current: { id: '44000000-0000-4000-8000-000000000001',
           song: { source: 'youtube', id, url: 'https://www.youtube.com/watch?v=' + id } } },
       } }))
+      localStorage.setItem('mixstream.track-details.v1.guest', JSON.stringify({
+        ['youtube:' + id]: { savedAt: Date.now(), value: { title: 'YouTube demo', artist: 'Google', duration: 100, status: 'ok' } },
+      }))
     }, exampleVideo)
     await page.reload()
     try {
@@ -73,6 +76,7 @@ async function run() {
     } finally {
       console.log('Player requests:', JSON.stringify(await electron.evaluate(() => globalThis.playerRequests)))
       console.log('Renderer errors:', JSON.stringify(issues.slice(0, 20)))
+      console.log('Provider status:', await page.locator('.now-card').innerText())
     }
   } finally { await electron.close() }
 }
