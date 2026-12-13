@@ -34,7 +34,8 @@ async function run() {
       })
     })
     await page.getByRole('heading', { name: /Jedna kolejka/ }).waitFor()
-    await page.evaluate(id => {
+    await page.addInitScript(id => {
+      if (location.origin !== 'https://io.github.snipergames.mixstream') return
       localStorage.setItem('mixstream.v1.guest', JSON.stringify({ state: {
         session: { current: { id: '44000000-0000-4000-8000-000000000001',
           song: { source: 'youtube', id, url: 'https://www.youtube.com/watch?v=' + id } } },
@@ -44,6 +45,7 @@ async function run() {
       }))
     }, exampleVideo)
     await page.reload()
+    await expect(page.locator('.now-card')).toContainText('YouTube demo')
     try {
       await page.locator('iframe[title="YouTube"]').waitFor({ timeout: 18000 })
       const state = await page.evaluate(() => new Promise(resolveCheck => {
