@@ -243,9 +243,8 @@ function start() {
   }
   for (const event of ['resize', 'move', 'maximize', 'unmaximize']) window.on(event, save)
   const quit = () => {
-    exit = true
-    if (updates.state().status === 'scheduled') void updates.perform('install')
-    else app.quit()
+    if (updates.state().status === 'scheduled') void updates.perform('install-on-exit')
+    else { exit = true; app.quit() }
   }
   window.on('close', event => {
     if (exit) return

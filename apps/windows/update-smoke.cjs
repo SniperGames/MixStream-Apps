@@ -43,11 +43,12 @@ async function run() {
     createReadStream(path).pipe(response)
   })
   await new Promise((resolveListen, rejectListen) => server.once('error', rejectListen).listen(feedPort, '127.0.0.1', resolveListen))
-  let electron, browser, child
+  let electron, browser, child, appOutput = ''
   try {
     child = spawn(installed, ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], {
       stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
     })
+    child.stderr.on('data', chunk => { appOutput = (appOutput + chunk.toString()).slice(-8000) })
     const exited = new Promise(resolveExit => child.once('exit', resolveExit))
     browser = await controlWindow(child)
     const context = browser.contexts()[0]
@@ -66,10 +67,12 @@ async function run() {
     await page.evaluate(() => window.mixstreamDesktop.update('download'))
     await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).update.status === 'downloaded',
       null, { timeout: 90000 })
-    await page.evaluate(() => { void window.mixstreamDesktop.update('install').catch(() => {}) })
+    const installation = await page.evaluate(() => window.mixstreamDesktop.update('install'))
+      .catch(() => undefined)
+    if (installation) assert.equal(installation.status, 'installing', appOutput)
     const exitCode = await Promise.race([exited, delay(35000, undefined, { ref: false })])
-    assert.equal(exitCode, 0, 'Updater should close the installed application')
-    await browser.close()
+    assert.equal(exitCode, 0, appOutput || 'Updater should close the installed application')
+    await browser.close().catch(() => {})
     browser = undefined
     const readVersion = () => execFileSync('powershell.exe', ['-NoProfile', '-Command',
       '(Get-Item -LiteralPath $env:MIXSTREAM_TEST_EXE).VersionInfo.ProductVersion'], {

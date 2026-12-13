@@ -1,3 +1,4 @@
+const { spawn } = require('node:child_process')
 const { createHash, createPublicKey, verify } = require('node:crypto')
 const { createReadStream } = require('node:fs')
 const { basename } = require('node:path')
@@ -87,12 +88,20 @@ function createUpdates({ app, appConfig, onState, autoDownload, onInstall }) {
     emit({ status: 'downloaded', progress: 100 })
   }
 
-  async function install() {
+  async function install(restart) {
     if (!['downloaded', 'scheduled'].includes(state.status) || !trusted || !downloaded) return
     if (!basename(downloaded).endsWith('.exe') || await hashFile(downloaded) !== trusted.sha512) throw new Error('update_hash')
     emit({ status: 'installing' })
+    const args = ['--updated', '/S']
+    if (restart) args.push('--force-run')
+    const process = spawn(downloaded, args, { stdio: 'ignore', detached: true, windowsHide: true })
+    await new Promise((resolve, reject) => {
+      process.once('spawn', resolve)
+      process.once('error', reject)
+    })
+    process.unref()
     onInstall()
-    updater.quitAndInstall(true, true)
+    app.quit()
   }
 
   async function perform(action) {
@@ -101,10 +110,14 @@ function createUpdates({ app, appConfig, onState, autoDownload, onInstall }) {
     try {
       if (action === 'check') await check()
       if (action === 'download' || action === 'auto') await download()
-      if (action === 'install') await install()
+      if (action === 'install') await install(true)
+      if (action === 'install-on-exit' && state.status === 'scheduled') await install(false)
       if (action === 'schedule' && state.status === 'downloaded') emit({ status: 'scheduled' })
       if (action === 'later' && state.status === 'scheduled') emit({ status: 'downloaded' })
-    } catch { emit({ status: 'error', progress: undefined }) }
+    } catch (error) {
+      if (appConfig.testFeed) console.error('Windows update step failed', action, error?.code ?? error?.message)
+      emit({ status: 'error', progress: undefined })
+    }
     finally { running = false }
     return { ...state }
   }
