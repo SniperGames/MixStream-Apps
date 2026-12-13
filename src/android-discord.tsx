@@ -140,6 +140,8 @@ export function AndroidDiscordSettings({ t, state }: { t: Translate; state: Retu
   </label>
   return <section className="settings-card">
     <h2>Discord</h2>
+    <p className="muted">{t('Wybrane dane o słuchaniu trafią do Discorda i mogą pojawić się na Twoim profilu.',
+      'Selected listening information goes to Discord and can show on your profile.')}</p>
     {row('enabled', t('Udostępniaj aktywność słuchania', 'Share listening activity'))}
     {row('title', t('Tytuł utworu', 'Track title'))}
     {row('artist', t('Wykonawca', 'Artist'))}

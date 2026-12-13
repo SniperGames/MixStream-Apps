@@ -925,10 +925,13 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
           'MixStream uses YouTube API Services and the official YouTube and SoundCloud players. Embedded players may send connection and playback data to these providers.')}</p>
         <p>{t('Dane konta obejmują profil logowania oraz Twoje playlisty, kolejkę, historię sesji i ustawienia. Możesz usunąć konto MixStream i jego dane w ustawieniach. Dane zapisane przez YouTube lub SoundCloud podlegają zasadom tych usług.',
           'Account data includes sign-in profile information, your playlists, queue, session history and settings. Delete your MixStream account and its data in Settings. Data held by YouTube or SoundCloud is governed by those services.')}</p>
+        {android && <p>{t('Po włączeniu statusu słuchania MixStream przekazuje aplikacji Discord wybrane dane o aktualnym utworze i publicznej playliście. Wyłącz udostępnianie w ustawieniach Discord w MixStream, aby usunąć bieżący status. Danymi zapisanymi przez Discord zarządzasz w Discordzie.',
+          'When listening activity is enabled, MixStream sends selected information about the current track and public playlist to the Discord app. Turn off sharing in MixStream’s Discord settings to clear the current status. Manage information stored by Discord in Discord.')}</p>}
         <ul><li><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube — {t('warunki korzystania','Terms of Service')}</a></li>
           <li><a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google — {t('polityka prywatności','Privacy Policy')}</a></li>
           <li><a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">Google — {t('zarządzaj dostępem aplikacji','Manage app access')}</a></li>
-          <li><a href="https://soundcloud.com/pages/privacy" target="_blank" rel="noreferrer">SoundCloud — {t('polityka prywatności','Privacy Policy')}</a></li></ul>
+          <li><a href="https://soundcloud.com/pages/privacy" target="_blank" rel="noreferrer">SoundCloud — {t('polityka prywatności','Privacy Policy')}</a></li>
+          {android && <li><a href="https://discord.com/privacy" target="_blank" rel="noreferrer">Discord — {t('polityka prywatności','Privacy Policy')}</a></li>}</ul>
       </section>}
     </main>
 
