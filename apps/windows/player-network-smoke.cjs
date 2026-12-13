@@ -25,29 +25,41 @@ async function run() {
     })
     await electron.evaluate(({ session }) => {
       const sessionForPlayer = session.fromPartition('persist:mixstream')
-      const filter = { urls: ['https://*.youtube.com/*', 'https://*.youtube-nocookie.com/*', 'https://*.ytimg.com/*'] }
+      const filter = { urls: ['https://*.youtube.com/*', 'https://*.youtube-nocookie.com/*', 'https://*.ytimg.com/*', 'https://*.googlevideo.com/*'] }
       const resource = details => new URL(details.url).origin + new URL(details.url).pathname
       globalThis.playerRequests = []
       const upstream = sessionForPlayer.fetch.bind(sessionForPlayer)
-      sessionForPlayer.fetch = (request, init) => {
+      sessionForPlayer.fetch = async (request, init) => {
         const url = new URL(request.url)
         const origin = 'https://io.github.snipergames.mixstream'
-        if ((request.initiatorOrigin === origin || request.referrer === origin + '/') && request.method === 'GET' &&
+        const headers = new Headers(request.headers)
+        const playerOrigin = origin + '/'
+        if ((request.initiatorOrigin === origin || request.referrer === playerOrigin) && request.method === 'GET' &&
             url.origin === 'https://www.youtube-nocookie.com' && /^\/embed\/[a-zA-Z0-9_-]{11}$/.test(url.pathname) &&
-            url.searchParams.get('origin') === origin) {
-          const headers = new Headers(request.headers)
-          headers.set('Referer', origin + '/')
-          return upstream(request, { ...init, headers })
+            url.searchParams.get('origin') === origin) headers.set('Referer', playerOrigin)
+        if (/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\//.test(request.referrer) &&
+            /(^|\.)(youtube(?:-nocookie)?\.com|googlevideo\.com)$/.test(url.hostname)) {
+          headers.set('Referer', new URL(request.referrer).origin + '/')
         }
-        return upstream(request, init)
+        const response = await upstream(request, { ...init, headers })
+        if (/^\/youtubei\/v1\/(?:embedded_player|player)$/.test(url.pathname)) {
+          try {
+            const data = await response.clone().json()
+            const playback = data.playabilityStatus ?? data.playerResponse?.playabilityStatus
+            globalThis.playerRequests.push({ url: resource(request), requestMethod: request.method, status: response.status,
+              playback: playback?.status, reason: playback?.reason?.slice(0, 250),
+              error: data.error?.message?.slice(0, 250) })
+          } catch { globalThis.playerRequests.push({ url: resource(request), status: response.status }) }
+        }
+        return response
       }
       sessionForPlayer.webRequest.onSendHeaders(filter, details => {
-        if (!/iframe_api|widgetapi|\/embed\//i.test(resource(details))) return
+        if (!/iframe_api|widgetapi|\/embed\/|\/youtubei\/v1\/(?:embedded_)?player|videoplayback/i.test(resource(details))) return
         const referrer = Object.entries(details.requestHeaders).find(([name]) => name.toLowerCase() === 'referer')?.[1]
         globalThis.playerRequests.push({ url: resource(details), type: details.resourceType, referrer })
       })
       sessionForPlayer.webRequest.onCompleted(filter, details => {
-        if (!/iframe_api|widgetapi|\/embed\//i.test(resource(details))) return
+        if (!/iframe_api|widgetapi|\/embed\/|\/youtubei\/v1\/(?:embedded_)?player|videoplayback/i.test(resource(details))) return
         globalThis.playerRequests.push({ url: resource(details), status: details.statusCode })
       })
     })
