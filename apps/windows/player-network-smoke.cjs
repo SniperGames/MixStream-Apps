@@ -1,14 +1,19 @@
 const assert = require('node:assert/strict')
 const { _electron } = require('playwright')
 const { expect } = require('@playwright/test')
-const { resolve } = require('node:path')
+const { mkdtemp } = require('node:fs/promises')
+const { tmpdir } = require('node:os')
+const { join, resolve } = require('node:path')
 
 const exampleVideo = 'M7lc1UVf-VE'
 const isProvider = url => /^https:\/\/(?:[^/]+\.)?(?:youtube(?:-nocookie)?\.com|ytimg\.com)\//i.test(url)
 const route = url => new URL(url).origin + new URL(url).pathname
 
 async function run() {
-  const electron = await _electron.launch({ executablePath: resolve(process.argv[2]), timeout: 35000 })
+  const profile = await mkdtemp(join(tmpdir(), 'mixstream-youtube-'))
+  const electron = await _electron.launch({
+    executablePath: resolve(process.argv[2]), args: ['--user-data-dir=' + profile], timeout: 35000,
+  })
   try {
     const page = await electron.firstWindow()
     const issues = []
@@ -23,6 +28,19 @@ async function run() {
       const filter = { urls: ['https://*.youtube.com/*', 'https://*.youtube-nocookie.com/*', 'https://*.ytimg.com/*'] }
       const resource = details => new URL(details.url).origin + new URL(details.url).pathname
       globalThis.playerRequests = []
+      const upstream = sessionForPlayer.fetch.bind(sessionForPlayer)
+      sessionForPlayer.fetch = (request, init) => {
+        const url = new URL(request.url)
+        const origin = 'https://io.github.snipergames.mixstream'
+        if ((request.initiatorOrigin === origin || request.referrer === origin + '/') && request.method === 'GET' &&
+            url.origin === 'https://www.youtube-nocookie.com' && /^\/embed\/[a-zA-Z0-9_-]{11}$/.test(url.pathname) &&
+            url.searchParams.get('origin') === origin) {
+          const headers = new Headers(request.headers)
+          headers.set('Referer', origin + '/')
+          return upstream(request, { ...init, headers })
+        }
+        return upstream(request, init)
+      }
       sessionForPlayer.webRequest.onSendHeaders(filter, details => {
         if (!/iframe_api|widgetapi|\/embed\//i.test(resource(details))) return
         const referrer = Object.entries(details.requestHeaders).find(([name]) => name.toLowerCase() === 'referer')?.[1]
@@ -36,6 +54,17 @@ async function run() {
     await page.getByRole('heading', { name: /Jedna kolejka/ }).waitFor()
     await page.addInitScript(id => {
       if (location.origin !== 'https://io.github.snipergames.mixstream') return
+      window.playerEvents = []
+      window.addEventListener('message', event => {
+        if (event.origin !== 'https://www.youtube-nocookie.com') return
+        try {
+          const message = JSON.parse(event.data)
+          const status = message.info?.playerState
+          if (message.event === 'onError' || message.event === 'onAutoplayBlocked' || message.event === 'onStateChange' || typeof status === 'number') {
+            window.playerEvents.push({ event: message.event, info: typeof message.info === 'number' ? message.info : status })
+          }
+        } catch { /* Ignore unrelated messages. */ }
+      })
       localStorage.setItem('mixstream.v1.guest', JSON.stringify({ state: {
         session: { current: { id: '44000000-0000-4000-8000-000000000001',
           song: { source: 'youtube', id, url: 'https://www.youtube.com/watch?v=' + id } } },
@@ -74,10 +103,29 @@ async function run() {
       }))
       console.log('Official player message:', JSON.stringify(state))
       assert.equal(state, 'ready')
+      const requests = await electron.evaluate(() => globalThis.playerRequests)
+      assert.ok(requests.some(item => item.url === 'https://www.youtube-nocookie.com/embed/' + exampleVideo &&
+        item.referrer === 'https://io.github.snipergames.mixstream/'), 'The official embed should receive the MixStream app Referer')
       await expect(page.getByText('Nie udało się połączyć z odtwarzaczem YouTube.', { exact: true })).toHaveCount(0)
+      const controls = page.getByRole('contentinfo', { name: 'Sterowanie odtwarzaniem' })
+      await controls.getByRole('button', { name: 'Odtwórz', exact: true }).click()
+      const position = controls.getByRole('slider', { name: 'Pozycja odtwarzania' })
+      await expect.poll(async () => Number(await position.inputValue()), { timeout: 8000 }).toBeGreaterThan(0.5).catch(async () => {
+        const player = page.frameLocator('iframe[title="YouTube"]')
+        const text = await player.locator('body').innerText({ timeout: 5000 }).catch(() => '')
+        console.log('Official player before direct click:', text.slice(0, 1300))
+        const play = player.locator('.ytp-large-play-button')
+        if (await play.isVisible()) await play.click({ timeout: 5000 })
+        else await player.locator('.ytp-play-button').click({ timeout: 5000 })
+        await expect.poll(async () => Number(await position.inputValue()), { timeout: 12000 }).toBeGreaterThan(0.5)
+      })
+      console.log('Official YouTube player reproduced media and advanced playback in the installed app')
     } finally {
       console.log('Player requests:', JSON.stringify(await electron.evaluate(() => globalThis.playerRequests)))
       console.log('Renderer errors:', JSON.stringify(issues.slice(0, 20)))
+      const player = page.frameLocator('iframe[title="YouTube"]')
+      console.log('Official player view:', (await player.locator('body').innerText({ timeout: 4000 }).catch(() => '')).slice(0, 1700))
+      console.log('Player events:', JSON.stringify(await page.evaluate(() => window.playerEvents?.slice(-25))))
       console.log('Provider status:', await page.locator('.now-card').innerText())
     }
   } finally { await electron.close() }
