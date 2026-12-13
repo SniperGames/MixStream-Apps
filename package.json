@@ -11,7 +11,7 @@
     "windows:dir": "npm run build && electron-builder --win --x64 --dir --publish never",
     "windows:build": "npm run build && electron-builder --win --x64 --publish never",
     "test:desktop": "node --test apps/windows/*.test.cjs",
-    "android:sync": "npm run build && cap sync android",
+    "android:sync": "npm run build -- --mode android && cap sync android",
     "android:debug": "npm run android:sync && cd apps/android && ./gradlew assembleDebug"
   },
   "type": "module",

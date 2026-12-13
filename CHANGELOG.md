@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Android 1.0.1
+
+- Dopasowano układ aplikacji do paska statusu, paska nawigacji i wycięcia ekranu.
+
 ## Android 1.0.0
 
 - Instalowalny MixStream z mobilnym odtwarzaczem, playlistami i kolejką.

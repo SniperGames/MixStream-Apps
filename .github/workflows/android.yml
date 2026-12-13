@@ -49,8 +49,8 @@ jobs:
           dirname "$sdkmanager" >> "$GITHUB_PATH"
           printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
-      - run: npm test && npm run test:desktop && npm run build
-      - run: npx cap sync android
+      - run: npm test && npm run test:desktop
+      - run: npm run android:sync
       - name: Assemble test APK
         if: ${{ !startsWith(github.ref, 'refs/heads/release/android-') }}
         working-directory: apps/android
@@ -91,7 +91,7 @@ jobs:
       - name: Install and open MixStream on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -130,6 +130,6 @@ jobs:
           checksum="$(dirname "$apk")/SHA256SUMS.txt"
           (cd "$(dirname "$apk")" && sha256sum --check SHA256SUMS.txt)
           tag="android-$version"
-          notes='MixStream na Androida. Playlisty i kolejka synchronizują się przez to samo konto Google. Aktualizacje znajdziesz w ustawieniach aplikacji.'
+          notes='Dopasowano układ aplikacji do paska statusu, paska nawigacji i wycięcia ekranu.'
           gh release create "$tag" "$apk" "$checksum" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MixStream Android $version" --notes "$notes" --latest=false

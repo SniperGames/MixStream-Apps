@@ -8,8 +8,12 @@ export default defineConfig(({ mode }) => {
     base: './',
     build: { target: 'es2022' },
     plugins: [{
-      name: 'mixstream-desktop-config',
+      name: 'mixstream-app-build',
       apply: 'build',
+      transformIndexHtml(html) {
+        // Capacitor lays out the Android WebView inside the system bars.
+        return mode === 'android' ? html.replace('viewport-fit=cover', 'viewport-fit=auto') : html
+      },
       generateBundle() {
         this.emitFile({
           type: 'asset', fileName: 'desktop-config.json',
