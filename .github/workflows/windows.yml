@@ -99,7 +99,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $key = node -p "require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({format:'pem',type:'pkcs8'}).toString('base64')"
+          $key = node -p "Buffer.from(require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({format:'pem',type:'pkcs8'})).toString('base64')"
           $env:MIXSTREAM_WINDOWS_UPDATE_KEY = $key
           $env:MIXSTREAM_UPDATE_PUBLIC_KEY = node -p "require('node:crypto').createPublicKey(require('node:crypto').createPrivateKey(Buffer.from(process.env.MIXSTREAM_WINDOWS_UPDATE_KEY,'base64'))).export({format:'pem',type:'spki'})" | Out-String
           npm pkg set version=1.0.0
