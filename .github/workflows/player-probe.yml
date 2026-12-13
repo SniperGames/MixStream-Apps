@@ -1,0 +1,33 @@
+name: Diagnose the installed YouTube player
+on:
+  push:
+    branches: ['test/windows-player-network']
+
+permissions:
+  contents: read
+
+jobs:
+  youtube:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Check the official player in the installed app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $installer = Join-Path $env:RUNNER_TEMP 'MixStream-Windows-Setup-1.0.1.exe'
+          $source = 'https://github.com/SniperGames/MixStream-Apps/releases/download/windows-preview-1.0.1'
+          curl.exe -fsSL --retry 3 "$source/MixStream-Windows-Setup-1.0.1.exe" -o $installer
+          $expected = ((Invoke-RestMethod "$source/SHA256SUMS.txt") -split '\s+')[0]
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected checksum' }
+          $dir = Join-Path $env:RUNNER_TEMP 'MixStreamPlayerProbe'
+          $process = Start-Process $installer -ArgumentList @('/S', "/D=$dir") -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
+          node apps/windows/player-network-smoke.cjs "$dir/MixStream.exe"
