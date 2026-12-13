@@ -102,10 +102,16 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
   const publicPlaylist = page === 'public-playlist' && publicDetails?.id === selected ? publicDetails?.playlist : undefined
   const currentData = current ? info(current.song) : undefined
   const desktop = useDesktop()
+  const playbackList = playlists.find(item => item.id === session.playlistId)
+  const playbackEntry = current?.playlistEntryId
+  const publicPlaybackId = session.playlistId?.startsWith('public:') &&
+    playbackEntry?.startsWith(session.playlistId.slice('public:'.length) + ':') ? session.playlistId : null
+  const ownsPlaybackEntry = playbackEntry && playbackList?.isPublic &&
+    playbackList.tracks.some(entry => entry.id === playbackEntry)
   usePresence({
     enabled: Boolean(desktop.settings?.discordEnabled),
-    owner: accountId, playlistId: session.playlistId,
-    ownPlaylistIsPublic: playlists.find(item => item.id === session.playlistId)?.isPublic,
+    owner: accountId, playlistId: publicPlaybackId ?? (ownsPlaybackEntry ? playbackList!.id : null),
+    ownPlaylistIsPublic: Boolean(ownsPlaybackEntry),
     playback: current && sourceOpen && (active || playerStatus === 'paused') ? {
       key: current.id, source: current.song.source, title: currentData?.title, artist: currentData?.artist,
       cover: currentData?.image, duration: duration || currentData?.duration || 0, offset: position, playing: active,

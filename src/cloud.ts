@@ -10,7 +10,13 @@ export const cloud = url && publicKey ? createClient(url, publicKey, desktop ? {
   auth: { flowType: 'pkce', detectSessionInUrl: false, storage: desktop.storage },
 } : undefined) : null
 
-export async function signIn() {
+let pendingSignIn: Promise<void> | undefined
+export function signIn() {
+  pendingSignIn ??= signInWithGoogle().finally(() => { pendingSignIn = undefined })
+  return pendingSignIn
+}
+
+async function signInWithGoogle() {
   if (!cloud) throw new ServiceError('cloudConfig')
   const config = await desktop?.config()
   if (config && !config.crypto) throw new ServiceError('desktopStorage')

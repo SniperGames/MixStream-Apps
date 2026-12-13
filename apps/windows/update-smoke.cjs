@@ -3,13 +3,28 @@ const { createReadStream, statSync } = require('node:fs')
 const { createServer } = require('node:http')
 const { join, resolve } = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
-const { execFileSync } = require('node:child_process')
-const { _electron } = require('playwright')
+const { execFileSync, spawn } = require('node:child_process')
+const { _electron, chromium } = require('playwright')
 
 const installerDir = resolve(process.argv[2])
 const installed = resolve(process.argv[3])
 const name = 'MixStream-Windows-Setup-1.0.1.exe'
 const feedPort = 48901
+
+async function controlWindow(child) {
+  const endpoint = await new Promise((resolveEndpoint, rejectEndpoint) => {
+    const timeout = setTimeout(() => rejectEndpoint(new Error('No Chromium DevTools endpoint')), 25000)
+    let buffer = ''
+    child.stderr.on('data', chunk => {
+      buffer = (buffer + chunk.toString()).slice(-8192)
+      const match = buffer.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[a-f0-9-]+)/)
+      if (match) { clearTimeout(timeout); resolveEndpoint(match[1]) }
+    })
+    child.once('error', error => { clearTimeout(timeout); rejectEndpoint(error) })
+    child.once('exit', code => { clearTimeout(timeout); rejectEndpoint(new Error('App exited during launch: ' + code)) })
+  })
+  return chromium.connectOverCDP(endpoint)
+}
 
 async function run() {
   const fullInstaller = join(installerDir, name)
@@ -28,10 +43,15 @@ async function run() {
     createReadStream(path).pipe(response)
   })
   await new Promise((resolveListen, rejectListen) => server.once('error', rejectListen).listen(feedPort, '127.0.0.1', resolveListen))
-  let electron
+  let electron, browser, child
   try {
-    electron = await _electron.launch({ executablePath: installed })
-    const page = await electron.firstWindow()
+    child = spawn(installed, ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], {
+      stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
+    })
+    const exited = new Promise(resolveExit => child.once('exit', resolveExit))
+    browser = await controlWindow(child)
+    const context = browser.contexts()[0]
+    const page = context.pages()[0] ?? await context.waitForEvent('page', { timeout: 20000 })
     await page.getByRole('heading', { name: /Jedna kolejka/ }).waitFor()
     const previous = await page.evaluate(() => window.mixstreamDesktop.config())
     assert.equal(previous.update.current, '1.0.0')
@@ -46,10 +66,11 @@ async function run() {
     await page.evaluate(() => window.mixstreamDesktop.update('download'))
     await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).update.status === 'downloaded',
       null, { timeout: 90000 })
-    const closed = electron.waitForEvent('close', { timeout: 30000 })
     await page.evaluate(() => { void window.mixstreamDesktop.update('install').catch(() => {}) })
-    await closed
-    electron = undefined
+    const exitCode = await Promise.race([exited, delay(35000, undefined, { ref: false })])
+    assert.equal(exitCode, 0, 'Updater should close the installed application')
+    await browser.close()
+    browser = undefined
     const readVersion = () => execFileSync('powershell.exe', ['-NoProfile', '-Command',
       '(Get-Item -LiteralPath $env:MIXSTREAM_TEST_EXE).VersionInfo.ProductVersion'], {
       env: { ...process.env, MIXSTREAM_TEST_EXE: installed }, encoding: 'utf8',
@@ -78,6 +99,8 @@ async function run() {
     console.log('Verified signed NSIS update 1.0.0 → 1.0.1 and persistence of a local playlist and settings')
   } finally {
     await electron?.close()
+    await browser?.close()
+    if (child?.exitCode === null) child.kill()
     server.closeAllConnections()
     server.close()
   }
