@@ -591,3 +591,5 @@ progress { width: 100%; accent-color: var(--accent); }
   white-space: pre-wrap;
 }
 .desktop-update-notice .button-row { margin-top: 0.75rem; }
+
+.android-update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }

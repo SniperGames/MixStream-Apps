@@ -1,3 +1,4 @@
+import { android } from './android'
 import { cloud, cloudRequest, ServiceError } from './cloud'
 import { coverUrl, parseSource, playlistSource, songKey, type Metadata, type Song, type SongInfo } from './model'
 
@@ -289,8 +290,9 @@ export async function refreshMetadata(songs: Song[], host: HTMLElement, caps: Ca
       let items: SongInfo[]
       if (publicPlaylist && cloud) {
         const request = { action: 'publicPlaylistVideos', playlist: publicPlaylist, ids }
-        if (window.mixstreamDesktop) {
-          const result = await window.mixstreamDesktop.edge('music', request)
+        if (window.mixstreamDesktop || android) {
+          const result = android ? await android.edge({ name: 'music', body: request }) :
+            await window.mixstreamDesktop!.edge('music', request)
           if (!result.ok) throw new ServiceError('upstream')
           items = (result.data as Page)?.items ?? []
         } else {

@@ -10,10 +10,15 @@
     "desktop": "npm run build && electron .",
     "windows:dir": "npm run build && electron-builder --win --x64 --dir --publish never",
     "windows:build": "npm run build && electron-builder --win --x64 --publish never",
-    "test:desktop": "node --test apps/windows/*.test.cjs"
+    "test:desktop": "node --test apps/windows/*.test.cjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:debug": "npm run android:sync && cd apps/android && ./gradlew assembleDebug"
   },
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
     "@supabase/supabase-js": "^2.120.0",
     "electron-updater": "6.8.11",
     "js-yaml": "4.3.3",
@@ -22,6 +27,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",

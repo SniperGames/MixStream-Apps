@@ -1,14 +1,20 @@
 import { createClient, type Session as AccountSession } from '@supabase/supabase-js'
 import { useEffect, useRef, useState } from 'react'
 import { initial, normalizeState, type MusicState } from './model'
+import { android, androidCallback, androidStorage, beginAndroidLogin, listenForAndroidLogin } from './android'
 import { forgetTrackCache } from './track-cache'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const desktop = window.mixstreamDesktop
-export const cloud = url && publicKey ? createClient(url, publicKey, desktop ? {
-  auth: { flowType: 'pkce', detectSessionInUrl: false, storage: desktop.storage },
+export const cloud = url && publicKey ? createClient(url, publicKey, desktop || android ? {
+  auth: { flowType: 'pkce', detectSessionInUrl: false, storage: desktop?.storage ?? androidStorage },
 } : undefined) : null
+
+if (cloud && android) listenForAndroidLogin(async (code, flowId) => {
+  const { error } = await cloud.auth.exchangeCodeForSession(code, { flowId })
+  if (error) throw error
+})
 
 let pendingSignIn: Promise<void> | undefined
 export function signIn() {
@@ -22,11 +28,15 @@ async function signInWithGoogle() {
   if (config && !config.crypto) throw new ServiceError('desktopStorage')
   const { data, error } = await cloud.auth.signInWithOAuth({
     provider: 'google', options: {
-      redirectTo: config?.callbackUrl ?? new URL('.', location.href).href,
-      skipBrowserRedirect: Boolean(desktop),
+      redirectTo: config?.callbackUrl ?? (android ? androidCallback : new URL('.', location.href).href),
+      skipBrowserRedirect: Boolean(desktop || android),
     },
   })
   if (error) throw error
+  if (android) {
+    if (!data.url) throw new ServiceError('login')
+    await beginAndroidLogin(data.url, data.flowId ?? undefined).catch(() => { throw new ServiceError('desktopLogin') })
+  }
   if (desktop) {
     if (!data.url) throw new ServiceError('login')
     const code = await desktop.signIn(data.url).catch(() => { throw new ServiceError('desktopLogin') })
@@ -43,9 +53,9 @@ export async function cloudRequest<T>(name: string, body: Record<string, unknown
   const account = await cloud?.auth.getSession()
   const token = account?.data.session?.access_token
   if (!token) throw new ServiceError(cloud ? 'login' : 'cloudConfig')
-  if (desktop) {
+  if (desktop || android) {
     signal?.throwIfAborted()
-    const result = await desktop.edge(name, body, token)
+    const result = android ? await android.edge({ name, body, token }) : await desktop!.edge(name, body, token)
     signal?.throwIfAborted()
     if (!result.ok) throw new ServiceError((result.data as { error?: string })?.error ?? 'upstream')
     return result.data as T

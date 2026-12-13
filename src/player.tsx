@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { youtubeMayPlay } from './android'
 import { type QueueEntry } from './model'
 import { loadSoundCloud, loadYouTube, soundFrame, soundInfo } from './providers'
 import type { SongInfo } from './model'
@@ -141,7 +142,7 @@ export function SourcePlayer(props: Props) {
           // without a fresh iframe or a new play command when the next video starts.
           const sameTrack = loaded[index]?.id === current.id
           const position = sameTrack && !resume ? player.getCurrentTime() : start
-          const shouldPlay = forcePlay || (sameTrack ? playing : auto)
+          const shouldPlay = youtubeMayPlay() && (forcePlay || (sameTrack ? playing : auto))
           if (shouldPlay && resume === 'cued') resume = 'starting'
           cancelAdvanceTimer()
           cancelPlaybackAttempt()
@@ -175,6 +176,7 @@ export function SourcePlayer(props: Props) {
               youtubeSync.current = () => callYouTube(syncYouTube)
               markReady({
                 play: () => callYouTube(() => {
+                  if (!youtubeMayPlay()) return
                   if (resume && latest.current.entry.id === entry.id) {
                     resume = 'cued'
                     syncYouTube(true)
@@ -199,6 +201,10 @@ export function SourcePlayer(props: Props) {
                 return
               }
               if (data === 1) {
+                if (!youtubeMayPlay()) {
+                  player.pauseVideo()
+                  return
+                }
                 const resumed = resume !== undefined
                 resume = undefined
                 cancelAdvanceTimer()

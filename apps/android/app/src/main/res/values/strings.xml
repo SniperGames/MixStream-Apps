@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MixStream</string>
+    <string name="title_activity_main">MixStream</string>
+    <string name="package_name">io.github.snipergames.mixstream</string>
+    <string name="custom_url_scheme">io.github.snipergames.mixstream</string>
+    <string name="playback_channel">Playback</string>
+    <string name="media_previous">Previous track</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_play">Play</string>
+    <string name="media_next">Next track</string>
+    <string name="update_webview">Update Android System WebView to use MixStream securely.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Odtwarzanie</string>
+    <string name="media_previous">Poprzedni utwór</string>
+    <string name="media_pause">Wstrzymaj</string>
+    <string name="media_play">Odtwórz</string>
+    <string name="media_next">Następny utwór</string>
+    <string name="update_webview">Zaktualizuj aplikację Android System WebView, aby bezpiecznie korzystać z MixStream.</string>
+</resources>
