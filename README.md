@@ -1,6 +1,6 @@
 # MixStream Apps
 
-Instalowalna wersja MixStream dla Windows 10 i 11 x64. Aplikacja zawiera własną kopię frontendu i korzysta z istniejącego konta MixStream. Projekt wejściowy frontendu pochodzi z [MixStream](https://github.com/SniperGames/MixStream) w wersji `63a7810bb2e4a88c7e68af70e30888ad4494e614`.
+Aplikacje MixStream dla Windows 10 i 11 x64 oraz Androida 7.0 i nowszych. Obie korzystają ze wspólnego frontendu i istniejącego konta MixStream. Projekt wejściowy frontendu pochodzi z [MixStream](https://github.com/SniperGames/MixStream) w wersji `63a7810bb2e4a88c7e68af70e30888ad4494e614`.
 
 ## Windows
 
@@ -9,6 +9,31 @@ Instalowalna wersja MixStream dla Windows 10 i 11 x64. Aplikacja zawiera własn�
 Ustawienia systemowe i Discord zapisują się na urządzeniu. Biblioteka, kolejka, pozycja utworu i ustawienia odtwarzania używają synchronizacji konta. Status Discord wymaga uruchomionego klienta desktopowego i włączenia integracji w ustawieniach MixStream. Nazwa i link odtwarzanej playlisty pojawiają się tylko po potwierdzeniu jej widoczności w katalogu publicznym i zgodnie z ustawieniami Discorda w aplikacji.
 
 Kompilacje testowe mogą wyświetlić ostrzeżenie SmartScreen, ponieważ instalator nie ma certyfikatu Authenticode. Aktualizacje w stabilnym kanale weryfikują podpis Ed25519 manifestu oraz SHA-512 instalatora. Aplikacja może pobrać aktualizację automatycznie po włączeniu tej opcji. Użytkownik wybiera moment instalacji.
+
+## Android
+
+Pobierz plik `MixStream-Android-<wersja>.apk` z [wydań Androida](https://github.com/SniperGames/MixStream-Apps/releases?q=android). Otwórz APK na telefonie i potwierdź instalację. Android może poprosić o zezwolenie na instalację z przeglądarki lub menedżera plików. Po instalacji wybierz **Zaloguj przez Google** i użyj tego samego konta co w pozostałych wersjach. Aplikacja zapisuje dane sesji Google w pamięci szyfrowanej kluczem z Android Keystore.
+
+**Ustawienia → Aktualizacje MixStream** sprawdzają wydania Androida. Aplikacja pobiera APK i weryfikuje sumę SHA-256, podpis, identyfikator oraz numer wersji przed otwarciem systemowego instalatora. Jeżeli Android poprosi o zezwolenie na instalację z MixStream, wróć do aplikacji i ponownie wybierz **Pobierz i zainstaluj**.
+
+SoundCloud korzysta z oficjalnego widżetu. Podczas odtwarzania aplikacja udostępnia systemowe kontrolki Androida. YouTube korzysta z oficjalnego odtwarzacza osadzonego i wstrzymuje odtwarzanie po przejściu aplikacji do tła. MixStream zachowuje kolejkę i podejmuje próbę wznowienia po powrocie do aplikacji. W razie blokady automatycznego startu dotknij przycisku odtwarzania.
+
+Discord Rich Presence na Androidzie wymaga dostępu do Discord Social SDK. Panel deweloperski wymaga osobnego zgłoszenia i akceptacji warunków SDK. W tej wersji aplikacja Android nie wysyła statusu do Discorda.
+
+### Budowanie i wydawanie
+
+- Użyj Node.js 24, JDK 21, Android SDK 36 i Android Build Tools 36.0.0. Po `npm ci` uruchom `npm run android:sync` i otwórz `apps/android` w Android Studio lub wykonaj `npm run android:debug` na Linuxie.
+- Pakiet produkcyjny to `io.github.snipergames.mixstream`. Supabase dopuszcza adres `io.github.snipergames.mixstream://auth/callback`. Lokalna kompilacja debug używa osobnego identyfikatora pakietu.
+- Wydanie uruchamia gałąź `release/android-X.Y.Z`. Podnieś `versionName` oraz `versionCode` w `apps/android/app/build.gradle`. Kod wersji to `X * 1000000 + Y * 1000 + Z`.
+- Workflow pobiera klucz PKCS#12 i hasło z sekretu `MIXSTREAM_ANDROID_SIGNING`. Produkcyjne APK używają klucza o odcisku SHA-256 zapisanym w workflow. Właściciel ma prywatną kopię klucza i hasła do odzyskiwania. Odtwórz sekret z tej kopii przy przenosinach CI. Utrata klucza uniemożliwi aktualizację już zainstalowanych APK.
+- GitHub Actions instaluje i otwiera podpisane APK na emulatorze przed opublikowaniem tagu `android-X.Y.Z`.
+
+### Test na Samsungu Galaxy S23 Ultra
+
+1. Zainstaluj APK, zaloguj się przez Google i sprawdź swoje playlisty. Dodaj utwór do kolejki na telefonie, a potem sprawdź kolejkę na stronie lub w aplikacji Windows.
+2. Odtwórz utwór SoundCloud, zgaś ekran i sprawdź następny utwór, pauzę oraz przyciski słuchawek. Odłącz słuchawki i sprawdź, czy odtwarzanie się wstrzyma.
+3. Zmień źródło w obie strony. Przy YouTube zgaś ekran, potem wróć do MixStream i sprawdź pozycję utworu.
+4. Sprawdź aktualizacje w ustawieniach. Po wydaniu kolejnej wersji zainstaluj ją z aplikacji i sprawdź zachowanie sesji i kolejki.
 
 ## Rozwój
 
@@ -21,4 +46,4 @@ Przekierowanie Supabase dla Windows to `http://127.0.0.1:43877/auth/callback`. F
 
 Sekret `MIXSTREAM_WINDOWS_UPDATE_KEY` w GitHub Actions zawiera prywatny klucz Ed25519 w PEM zakodowany w Base64. Klucz publiczny znajduje się w `apps/windows/update-public.pem`. Workflow buduje i testuje wydania Windows. Gałąź `release/windows-X.Y.Z` włącza gotowe wydanie `windows-preview-X.Y.Z` w aktualizatorze po weryfikacji podpisanego manifestu oraz instalatora. Kolejny test sprawdza aktualizację z publicznego wydania 1.0.0. Utrzymuj istniejący klucz przy kolejnych wydaniach.
 
-Odtwarzanie korzysta z osadzonych odtwarzaczy YouTube i SoundCloud. Dostępność utworów, ich uprawnienia do osadzenia i zachowanie multimediów zależą od źródeł. Android stanowi kolejny etap po weryfikacji Windows.
+Odtwarzanie korzysta z osadzonych odtwarzaczy YouTube i SoundCloud. Dostępność utworów, ich uprawnienia do osadzenia i zachowanie multimediów zależą od źródeł.
