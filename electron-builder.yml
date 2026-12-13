@@ -1,0 +1,28 @@
+appId: io.github.snipergames.mixstream
+productName: MixStream
+artifactName: MixStream-Windows-Setup-${version}.${ext}
+directories:
+  output: release
+files:
+  - dist/**
+  - apps/windows/*.cjs
+  - '!apps/windows/*.test.cjs'
+  - package.json
+extraResources:
+  - from: public/icon-192.png
+    to: mixstream.png
+win:
+  icon: public/icon-512.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+publish:
+  provider: generic
+  url: https://github.com/SniperGames/MixStream-Apps/releases/latest/download

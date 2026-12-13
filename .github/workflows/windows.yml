@@ -1,0 +1,95 @@
+name: MixStream Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Opublikuj wydanie testowe po przejściu testów
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    env:
+      VITE_SUPABASE_URL: https://cxcxzurtdyzefbqlijua.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QklEUDoAhjqepCpKMMwxTA_N6uXpm27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:desktop
+      - run: npx playwright install chromium
+      - run: npm run test:e2e
+      - id: version
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          "value=$version" >> $env:GITHUB_OUTPUT
+      - run: npm run windows:build
+      - shell: pwsh
+        run: |
+          $installer = Get-Item "release/MixStream-Windows-Setup-*.exe"
+          if ($installer.Length -lt 50MB) { throw 'Incomplete Windows installer' }
+          $dir = Join-Path $env:RUNNER_TEMP 'MixStreamSmoke'
+          $process = Start-Process $installer.FullName -ArgumentList @('/S', "/D=$dir") -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
+          node apps/windows/smoke.cjs "$dir/MixStream.exe"
+      - name: Sign release manifest
+        env:
+          MIXSTREAM_WINDOWS_UPDATE_KEY: ${{ secrets.MIXSTREAM_WINDOWS_UPDATE_KEY }}
+          MIXSTREAM_RELEASE_NOTES: Pierwsza kompilacja testowa MixStream dla Windows.
+        run: node apps/windows/sign-release.cjs
+      - name: Save checksum
+        shell: pwsh
+        run: |
+          $file = Get-Item "release/MixStream-Windows-Setup-*.exe"
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content -Encoding ascii release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MixStream-Windows-${{ steps.version.outputs.value }}
+          path: |
+            release/MixStream-Windows-Setup-*.exe
+            release/MixStream-Windows-Setup-*.exe.blockmap
+            release/latest.yml
+            release/latest.yml.sig
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+
+  preview:
+    if: github.event_name == 'workflow_dispatch' && inputs.preview && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MixStream-Windows-${{ needs.build.outputs.version }}
+          path: release
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "windows-preview-$VERSION" release/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "MixStream Windows $VERSION (testy)" \
+            --notes "Kompilacja testowa Windows 10/11 x64. Wydanie testowe pozostaje poza stabilnym kanałem aktualizacji."
