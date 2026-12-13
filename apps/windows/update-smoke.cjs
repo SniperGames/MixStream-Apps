@@ -5,6 +5,7 @@ const { join, resolve } = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { execFileSync, spawn } = require('node:child_process')
 const { _electron, chromium } = require('playwright')
+const { expect } = require('@playwright/test')
 
 const published = process.argv[2] === '--published'
 const installed = resolve(process.argv[3])
@@ -70,13 +71,10 @@ async function run() {
     await page.evaluate(() => window.mixstreamDesktop.settings({ closeToTray: true }))
     await page.getByRole('button', { name: 'Ustawienia', exact: true }).click()
     await page.getByRole('button', { name: 'Sprawdź aktualizacje', exact: true }).click()
-    await page.waitForFunction(async expected => {
-      const { update } = await window.mixstreamDesktop.config()
-      return update.status === 'available' && update.latest === expected
-    }, expectedVersion, { timeout: 30000 })
+    const updateStatus = () => page.evaluate(async () => (await window.mixstreamDesktop.config()).update)
+    await expect.poll(updateStatus, { timeout: 30000 }).toMatchObject({ status: 'available', latest: expectedVersion })
     await page.evaluate(() => window.mixstreamDesktop.update('download'))
-    await page.waitForFunction(async () => (await window.mixstreamDesktop.config()).update.status === 'downloaded',
-      null, { timeout: 90000 })
+    await expect.poll(updateStatus, { timeout: 90000 }).toMatchObject({ status: 'downloaded' })
     const installation = await page.evaluate(() => window.mixstreamDesktop.update('install'))
       .catch(() => undefined)
     if (installation) assert.equal(installation.status, 'installing', appOutput)
