@@ -9,7 +9,8 @@ const appId = 'io.github.snipergames.mixstream'
 const origin = 'https://' + appId
 const supabase = 'https://cxcxzurtdyzefbqlijua.supabase.co'
 const discordId = '1581654285823774760'
-const authKey = /^sb-cxcxzurtdyzefbqlijua-auth-token(?:-code-verifier|-user)?$/
+// Supabase keeps the verifier for each PKCE attempt and an index of pending attempts.
+const authKey = /^sb-cxcxzurtdyzefbqlijua-auth-token(?:-user|-(?:flow-[a-zA-Z0-9_-]{8,64}-|flows-)?code-verifier)?$/
 const providers = ['www.youtube.com', 'www.youtube-nocookie.com', 'w.soundcloud.com']
 const externalSites = new Set(['www.youtube.com', 'youtube.com', 'youtu.be', 'soundcloud.com',
   'snipergames.github.io', 'github.com', 'developers.google.com', 'help.soundcloud.com'])

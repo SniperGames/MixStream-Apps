@@ -30,8 +30,8 @@ async function signInWithGoogle() {
   if (desktop) {
     if (!data.url) throw new ServiceError('login')
     const code = await desktop.signIn(data.url).catch(() => { throw new ServiceError('desktopLogin') })
-    const session = await cloud.auth.exchangeCodeForSession(code)
-    if (session.error) throw session.error
+    const session = await cloud.auth.exchangeCodeForSession(code, { flowId: data.flowId ?? undefined })
+    if (session.error) throw new ServiceError('desktopSession')
   }
 }
 

@@ -51,6 +51,7 @@ function message(error: unknown, t: Translate) {
     case 'cloudConfig': return t('Synchronizacja wymaga skonfigurowanego Supabase.', 'Sync requires a configured Supabase project.')
     case 'youtubeConfig': return t('Import YouTube wymaga włączonego YouTube Data API i zalogowania.', 'YouTube imports require YouTube Data API and sign-in.')
     case 'desktopStorage': return t('System nie udostępnił szyfrowanej pamięci logowania.', 'System-backed encrypted sign-in storage is unavailable.')
+    case 'desktopSession': return t('Nie udało się dokończyć logowania Google. Spróbuj zalogować się ponownie.', 'Could not complete Google sign-in. Please try again.')
     case 'desktopLogin': return t('Logowanie w przeglądarce zostało przerwane lub upłynął jego czas.', 'Browser sign-in was interrupted or timed out.')
     case 'login': return t('Zaloguj się ponownie, aby korzystać z tej funkcji.', 'Sign in again to use this feature.')
     case 'embed': return t('Odtwarzacz źródłowy nie odpowiedział. Sprawdź połączenie lub blokowanie osadzonych treści.', 'The source player did not respond. Check your connection or embed blocking.')

@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 1.0.1 — Windows, kompilacja testowa
+
+- Naprawiono logowanie Google z aplikacji Windows, w tym zapis klucza PKCE i przywracanie sesji.
+
 ## 1.0.0 — Windows, kompilacja testowa
 
 - Osobne okno MixStream, instalator, skróty i zasobnik systemowy.
