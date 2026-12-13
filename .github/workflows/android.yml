@@ -60,6 +60,7 @@ jobs:
         env:
           ANDROID_SIGNING: ${{ secrets.MIXSTREAM_ANDROID_SIGNING }}
           MIXSTREAM_ANDROID_DISCORD_SDK: ${{ secrets.MIXSTREAM_ANDROID_DISCORD_SDK }}
+          MIXSTREAM_ANDROID_DISCORD_SDK_URL: ${{ secrets.MIXSTREAM_ANDROID_DISCORD_SDK_URL }}
         run: |
           set -euo pipefail
           umask 077
@@ -74,7 +75,7 @@ jobs:
           unset ANDROID_SIGNING
           export DISCORD_SDK_AAR="$signing_dir/discord_partner_sdk.aar"
           bash apps/android/ci/restore-discord-sdk.sh "$DISCORD_SDK_AAR"
-          unset MIXSTREAM_ANDROID_DISCORD_SDK
+          unset MIXSTREAM_ANDROID_DISCORD_SDK MIXSTREAM_ANDROID_DISCORD_SDK_URL
           if [[ ! -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake" ]]; then
             sdkmanager 'cmake;3.31.5'
           fi

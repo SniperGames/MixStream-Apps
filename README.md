@@ -27,7 +27,7 @@ Opcję statusu słuchania włączysz w **Ustawienia → Discord**. Discord na te
 - Wydanie uruchamia gałąź `release/android-X.Y.Z`. Podnieś `versionName` oraz `versionCode` w `apps/android/app/build.gradle`. Kod wersji to `X * 1000000 + Y * 1000 + Z`.
 - Workflow pobiera klucz PKCS#12 i hasło z sekretu `MIXSTREAM_ANDROID_SIGNING`. Produkcyjne APK używają klucza o odcisku SHA-256 zapisanym w workflow. Właściciel ma prywatną kopię klucza i hasła do odzyskiwania. Odtwórz sekret z tej kopii przy przenosinach CI. Utrata klucza uniemożliwi aktualizację już zainstalowanych APK.
 - Do lokalnej kompilacji Androida z Discordem ustaw `DISCORD_SDK_AAR` na bezwzględną ścieżkę do oficjalnego `discord_partner_sdk.aar` w wersji 1.11.25595. Ta kompilacja używa NDK 27.3.13750724 i CMake 3.31.5.
-- Wydanie Androida pobiera kopię SDK z sekretu `MIXSTREAM_ANDROID_DISCORD_SDK`. Sekret JSON zawiera `url` do zaszyfrowanej kopii, `key` do odszyfrowania i sumę `sha256` zaszyfrowanego pliku. Odnów tymczasowy link przed nową kompilacją wydania. Workflow sprawdza sumę zaszyfrowanej kopii i oryginalnego SDK.
+- Wydanie Androida pobiera kopię SDK z sekretu `MIXSTREAM_ANDROID_DISCORD_SDK`. Sekret JSON zawiera `url` do zaszyfrowanej kopii, `key` do odszyfrowania i sumę `sha256` zaszyfrowanego pliku. Przed kolejną kompilacją udostępnij świeży tymczasowy link w sekrecie `MIXSTREAM_ANDROID_DISCORD_SDK_URL`. Workflow sprawdza sumę zaszyfrowanej kopii i oryginalnego SDK.
 - GitHub Actions instaluje i otwiera podpisane APK na emulatorze przed opublikowaniem tagu `android-X.Y.Z`.
 
 ### Test na Samsungu Galaxy S23 Ultra
