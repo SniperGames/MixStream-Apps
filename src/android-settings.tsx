@@ -11,6 +11,8 @@ export function useAndroidUpdates() {
   const [status, setStatus] = useState<Status>('idle')
   const [update, setUpdate] = useState<Update>()
   const [percent, setPercent] = useState(0)
+  const [lastCheck, setLastCheck] = useState<Date>()
+  const [dismissedUpdate, setDismissedUpdate] = useState<string>()
 
   async function check() {
     if (!android) return
@@ -20,6 +22,7 @@ export function useAndroidUpdates() {
       setUpdate(result.update)
       setStatus(result.update ? 'available' : 'latest')
     } catch { setStatus('error') }
+    finally { setLastCheck(new Date()) }
   }
 
   async function install() {
@@ -44,12 +47,12 @@ export function useAndroidUpdates() {
     if (active && status === 'installer') void check()
   }), [status])
 
-  return { version, status, update, percent, check, install }
+  return { version, status, update, percent, check, install, lastCheck, dismissedUpdate, setDismissedUpdate }
 }
 
 export function AndroidSettings({ t, state }: { t: Translate; state: ReturnType<typeof useAndroidUpdates> }) {
   if (!android) return null
-  const { version, status, update, percent, check, install } = state
+  const { version, status, update, percent, check, install, lastCheck } = state
   const labels: Record<Status, string> = {
     idle: '', checking: t('Sprawdzam dostępność aktualizacji…', 'Checking for updates…'),
     latest: t('Masz najnowszą wersję.', 'You are up to date.'),
@@ -62,27 +65,42 @@ export function AndroidSettings({ t, state }: { t: Translate; state: ReturnType<
   }
   const busy = status === 'checking' || status === 'downloading'
   return <section className="settings-card">
-    <h2>{t('Aktualizacje MixStream', 'MixStream updates')}</h2>
+    <h2 className="android-update-heading"><img src="./icon.svg" width={22} height={22} alt="" />
+      {t('Aktualizacje MixStream', 'MixStream updates')}</h2>
     <p>MixStream Android {version}</p>
     {labels[status] && <p className="muted" role="status">{labels[status]}</p>}
+    {lastCheck && <p className="muted">{t('Ostatnie sprawdzenie', 'Last checked')} {lastCheck.toLocaleString()}</p>}
     {update && <>
       <strong>MixStream Android {update.version}</strong>
       {update.notes && <p className="android-update-notes">{update.notes}</p>}
     </>}
     {status === 'downloading' && <progress max={100} value={percent}
       aria-label={labels.downloading}>{percent}%</progress>}
-    <div className="hero-actions">
+    <div className="button-row">
       <button className="button" disabled={busy} onClick={() => void check()}><RefreshCw size={17} />
         {t('Sprawdź aktualizacje', 'Check for updates')}</button>
       {update && <button className="button primary" disabled={busy} onClick={() => void install()}><ArrowDownToLine size={17} />
         {t('Pobierz i zainstaluj', 'Download and install')}</button>}
     </div>
+    <div className="android-update-links">
+      <a href="https://snipergames.github.io/MixStream/" target="_blank" rel="noopener noreferrer">{t('Strona MixStream', 'MixStream website')}</a>
+      <a href="https://github.com/SniperGames/MixStream-Apps" target="_blank" rel="noopener noreferrer">{t('Kod na GitHubie', 'Source on GitHub')}</a>
+      <a href="https://github.com/SniperGames/MixStream-Apps/releases?q=android" target="_blank" rel="noopener noreferrer">{t('Historia zmian', 'Changelog')}</a>
+      <a href="https://github.com/SniperGames/MixStream-Apps/issues" target="_blank" rel="noopener noreferrer">{t('Zgłoś błąd', 'Report an issue')}</a>
+    </div>
   </section>
 }
 
 export function AndroidUpdateNotice({ t, state, onSettings }: { t: Translate; state: ReturnType<typeof useAndroidUpdates>; onSettings(): void }) {
-  if (!android || state.status !== 'available' || !state.update) return null
-  return <button className="button" onClick={onSettings}><ArrowDownToLine size={15} />
-    {t('Aktualizacja', 'Update')} {state.update.version}
-  </button>
+  if (!android || state.status !== 'available' || !state.update || state.update.tag === state.dismissedUpdate) return null
+  const { tag, version, notes } = state.update
+  return <div className="desktop-update-notice" role="status">
+    <strong>{t('Dostępna aktualizacja MixStream', 'MixStream update available')} {version}</strong>
+    {notes && <p className="android-update-notes">{notes}</p>}
+    <div className="dialog-actions">
+      <button className="button" onClick={() => state.setDismissedUpdate(tag)}>{t('Przypomnij później', 'Remind me later')}</button>
+      <button className="button primary" onClick={() => { onSettings(); void state.install() }}><ArrowDownToLine size={16} />
+        {t('Pobierz i zainstaluj', 'Download and install')}</button>
+    </div>
+  </div>
 }

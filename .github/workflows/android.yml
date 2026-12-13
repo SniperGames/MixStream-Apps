@@ -54,7 +54,7 @@ jobs:
       - name: Assemble test APK
         if: ${{ !startsWith(github.ref, 'refs/heads/release/android-') }}
         working-directory: apps/android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon --init-script ci/maven-central.gradle assembleDebug
       - name: Assemble and verify signed APK
         if: startsWith(github.ref, 'refs/heads/release/android-')
         env:
@@ -73,7 +73,7 @@ jobs:
           unset ANDROID_SIGNING
           version="${GITHUB_REF_NAME#release/android-}"
           [[ "$version" =~ ^[1-9][0-9]{0,2}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]
-          (cd apps/android && ./gradlew --no-daemon assembleRelease)
+          (cd apps/android && ./gradlew --no-daemon --init-script ci/maven-central.gradle assembleRelease)
           mkdir -p android-release
           apk="android-release/MixStream-Android-$version.apk"
           cp apps/android/app/build/outputs/apk/release/app-release.apk "$apk"

@@ -790,7 +790,6 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
         page === 'library' ? t('Biblioteka','Library') : page === 'history' ? t('Ostatnio grane','Recently played') :
         page === 'settings' ? t('Ustawienia','Settings') : page === 'privacy' ? t('Prywatność','Privacy') : APP_NAME}</div>
       <div className="top-actions">
-        <AndroidUpdateNotice t={t} state={androidUpdates} onSettings={() => go('settings')} />
         <span className="sync-status" data-status={status}>{statusText}</span>
         <button className="button account" onClick={() => accountId ? go('settings') : void accountAction()}>
           <LockKeyhole size={15} />{accountId ? t('Konto','Account') : t('Zaloguj przez Google', 'Sign in with Google')}
@@ -1033,6 +1032,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
 
     <div className="metadata-probe" ref={soundHost} aria-hidden="true" inert />
       <DesktopUpdateNotice t={t} state={desktop} />
+      <AndroidUpdateNotice t={t} state={androidUpdates} onSettings={() => go('settings')} />
     {notice && <div role={errorNotice ? 'alert' : 'status'} className={'toast ' + (errorNotice ? 'error' : '')}>{notice}</div>}
     {modal?.type === 'playlist' && <PlaylistDialog t={t} playlist={modal.playlist} playlists={playlists}
       defaultCover={modal.playlist?.tracks[0] && info(modal.playlist.tracks[0].song)?.image} close={() => setModal(undefined)}
