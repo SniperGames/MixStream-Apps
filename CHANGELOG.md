@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 1.0.2 — Windows
+
+- Naprawiono połączenie z oficjalnym odtwarzaczem YouTube w aplikacji Windows.
+
 ## 1.0.1 — Windows, kompilacja testowa
 
 - Naprawiono logowanie Google z aplikacji Windows, w tym zapis klucza PKCE i przywracanie sesji.

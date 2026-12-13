@@ -59,10 +59,12 @@ jobs:
           $process = Start-Process $installer.FullName -ArgumentList @('/S', "/D=$dir") -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
           node apps/windows/smoke.cjs "$dir/MixStream.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/player-network-smoke.cjs "$dir/MixStream.exe"
       - name: Sign release manifest
         env:
           MIXSTREAM_WINDOWS_UPDATE_KEY: ${{ secrets.MIXSTREAM_WINDOWS_UPDATE_KEY }}
-          MIXSTREAM_RELEASE_NOTES: Poprawiono logowanie Google z aplikacji Windows.
+          MIXSTREAM_RELEASE_NOTES: Naprawiono połączenie z odtwarzaczem YouTube w aplikacji Windows.
         run: node apps/windows/sign-release.cjs
       - name: Save checksum
         shell: pwsh
@@ -138,4 +140,4 @@ jobs:
           gh release create "windows-preview-$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "MixStream Windows $VERSION (testy)" \
-            --notes "Poprawiono logowanie Google z aplikacji Windows. Kompilacja testowa Windows 10/11 x64."
+            --notes "Naprawiono połączenie z odtwarzaczem YouTube w aplikacji Windows. Windows 10/11 x64."

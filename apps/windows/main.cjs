@@ -91,7 +91,18 @@ function installProtocol(profile) {
   ].join('; ')
   profile.protocol.handle('https', request => {
     const url = new URL(request.url)
-    if (url.origin !== origin) return profile.fetch(request, { bypassCustomProtocolHandlers: true })
+    if (url.origin !== origin) {
+      const viaNetwork = { bypassCustomProtocolHandlers: true }
+      const fromApp = request.initiatorOrigin === origin || request.referrer === origin + '/'
+      if (fromApp && request.method === 'GET' && url.origin === 'https://www.youtube-nocookie.com' &&
+          /^\/embed\/[a-zA-Z0-9_-]{11}$/.test(url.pathname) && url.searchParams.get('origin') === origin) {
+        // The native fetch loses Chromium's Referer for this navigation.
+        const headers = new Headers(request.headers)
+        headers.set('Referer', origin + '/')
+        return profile.fetch(request, { ...viaNetwork, headers })
+      }
+      return profile.fetch(request, viaNetwork)
+    }
     const path = url.pathname === '/' ? '/index.html' : url.pathname
     if (request.method !== 'GET' || !/^\/(?:assets\/)?[a-z0-9._-]+$/i.test(path)) return new Response(null, { status: 404 })
     const type = contentTypes[path.split('.').at(-1)]
