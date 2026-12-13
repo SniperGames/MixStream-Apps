@@ -6,7 +6,7 @@ trap 'adb logcat -d -t 450 > android-test-log/logcat.txt || true' EXIT
 if [[ -d android-release ]]; then
   apk="$(find android-release -name '*.apk' -print -quit)"
   package=io.github.snipergames.mixstream
-  baseline=1.0.0
+  baseline=1.0.1
   baseline_apk="MixStream-Android-$baseline.apk"
   release="https://github.com/SniperGames/MixStream-Apps/releases/download/android-$baseline"
   curl -fsSL --retry 3 "$release/$baseline_apk" -o "android-test-log/$baseline_apk"

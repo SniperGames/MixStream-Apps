@@ -59,6 +59,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/android-')
         env:
           ANDROID_SIGNING: ${{ secrets.MIXSTREAM_ANDROID_SIGNING }}
+          MIXSTREAM_ANDROID_DISCORD_SDK: ${{ secrets.MIXSTREAM_ANDROID_DISCORD_SDK }}
         run: |
           set -euo pipefail
           umask 077
@@ -71,6 +72,15 @@ jobs:
           echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
           export ANDROID_KEYSTORE_PASSWORD
           unset ANDROID_SIGNING
+          export DISCORD_SDK_AAR="$signing_dir/discord_partner_sdk.aar"
+          bash apps/android/ci/restore-discord-sdk.sh "$DISCORD_SDK_AAR"
+          unset MIXSTREAM_ANDROID_DISCORD_SDK
+          if [[ ! -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake" ]]; then
+            sdkmanager 'cmake;3.31.5'
+          fi
+          if [[ ! -x "$ANDROID_HOME/ndk/27.3.13750724/ndk-build" ]]; then
+            sdkmanager 'ndk;27.3.13750724'
+          fi
           version="${GITHUB_REF_NAME#release/android-}"
           [[ "$version" =~ ^[1-9][0-9]{0,2}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]
           (cd apps/android && ./gradlew --no-daemon --init-script ci/maven-central.gradle assembleRelease)
@@ -82,6 +92,14 @@ jobs:
           "$tools/apksigner" verify --print-certs "$apk" | grep -Fx "Signer #1 certificate SHA-256 digest: $fingerprint"
           code="$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); console.log(a*1e6+b*1e3+c)' "$version")"
           "$tools/aapt" dump badging "$apk" | grep -F "package: name='io.github.snipergames.mixstream' versionCode='$code' versionName='$version'"
+          for abi in arm64-v8a x86_64; do
+            unzip -t "$apk" "lib/$abi/libmixstream_discord.so" "lib/$abi/libdiscord_partner_sdk.so"
+          done
+          permissions="$("$tools/aapt" dump permissions "$apk")"
+          if [[ "$permissions" == *android.permission.RECORD_AUDIO* || "$permissions" == *android.permission.FOREGROUND_SERVICE_MICROPHONE* ]]; then
+            echo 'The Rich Presence-only build unexpectedly requests microphone access.' >&2
+            exit 1
+          fi
           (cd android-release && sha256sum ./*.apk > SHA256SUMS.txt)
       - name: Enable KVM
         run: |
@@ -130,6 +148,6 @@ jobs:
           checksum="$(dirname "$apk")/SHA256SUMS.txt"
           (cd "$(dirname "$apk")" && sha256sum --check SHA256SUMS.txt)
           tag="android-$version"
-          notes='Dopasowano układ aplikacji do paska statusu, paska nawigacji i wycięcia ekranu.'
+          notes='Dodano opcjonalny status słuchania Discord. Włącz go w ustawieniach MixStream przy zainstalowanym i zalogowanym Discordzie na telefonie.'
           gh release create "$tag" "$apk" "$checksum" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MixStream Android $version" --notes "$notes" --latest=false

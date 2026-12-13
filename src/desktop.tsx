@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cloud } from './cloud'
-import { isPublicPlaylistId } from './model'
+import type { PresencePlayback } from './presence'
 import type { Translate } from './ui'
 
 type Settings = {
@@ -14,11 +13,6 @@ type UpdateStatus = {
   status: 'idle' | 'checking' | 'disabled' | 'current' | 'available' | 'downloading' | 'downloaded' | 'scheduled' | 'installing' | 'error'
   current: string; latest?: string; notes?: string; progress?: number; checkedAt?: number
 }
-type Playback = {
-  key: string; source: 'youtube' | 'soundcloud'; title?: string; artist?: string; cover?: string
-  duration: number; offset: number; playing: boolean
-  playlist?: { id: string; name: string }
-}
 type Media = 'toggle' | 'play' | 'pause' | 'previous' | 'next'
 type Native = {
   config(): Promise<{ settings: Settings; discord: Discord; update: UpdateStatus; callbackUrl: string; crypto: boolean }>
@@ -30,7 +24,7 @@ type Native = {
     removeItem(key: string): Promise<void>
   }
   edge(name: string, body: Record<string, unknown>, token?: string): Promise<{ ok: boolean; data: unknown }>
-  activity(playback: Playback | null): Promise<void>
+  activity(playback: PresencePlayback | null): Promise<void>
   reconnectDiscord(): Promise<void>
   update(action: UpdateAction): Promise<UpdateStatus>
   onMedia(listener: (action: Media) => void): () => void
@@ -78,43 +72,11 @@ export function useDesktop() {
 }
 type DesktopState = ReturnType<typeof useDesktop>
 
-export function usePresence({ enabled, owner, playlistId, ownPlaylistIsPublic, playback }: {
-  enabled: boolean; owner?: string; playlistId: string | null; ownPlaylistIsPublic?: boolean; playback: Playback | null
-}) {
-  const candidate = enabled && desktop && cloud && playback && playlistId &&
-    (playlistId.startsWith('public:') || (owner && ownPlaylistIsPublic)) ? playlistId : null
-  const [confirmed, setConfirmed] = useState<{ candidate: string; owner?: string; id: string; name: string }>()
-  useEffect(() => {
-    if (!candidate || !cloud) return
-    const client = cloud
-    const stop = new AbortController()
-    async function check() {
-      try {
-        const scope = AbortSignal.any([stop.signal, AbortSignal.timeout(8000)])
-        let id = candidate!.slice('public:'.length)
-        if (!candidate!.startsWith('public:')) {
-          const result = await client.rpc('get_my_public_playlist_id', { private_playlist_id: candidate }).abortSignal(scope)
-          id = !result.error && typeof result.data === 'string' ? result.data : ''
-        }
-        const { data } = isPublicPlaylistId(id) ? await client.from('public_playlists')
-          .select('id,name').eq('id', id).abortSignal(scope).maybeSingle() : { data: null }
-        if (!stop.signal.aborted) setConfirmed(data ? { candidate: candidate!, owner, ...data } : undefined)
-      } catch {
-        if (!stop.signal.aborted) setConfirmed(undefined)
-      }
-    }
-    void check()
-    const timer = setInterval(() => void check(), 20000)
-    return () => { stop.abort(); clearInterval(timer); setConfirmed(undefined) }
-  }, [candidate, owner])
-
-  const publicPlaylist = candidate && confirmed?.candidate === candidate && confirmed.owner === owner ? confirmed : undefined
+export function useDesktopPresence(enabled: boolean, playback: PresencePlayback | null) {
   useEffect(() => {
     if (!desktop || !enabled) return
-    void desktop.activity(playback ? {
-      ...playback, playlist: publicPlaylist ? { id: publicPlaylist.id, name: publicPlaylist.name } : undefined,
-    } : null).catch(() => {})
-  }, [enabled, playback, publicPlaylist])
+    void desktop.activity(playback).catch(() => {})
+  }, [enabled, playback])
   useEffect(() => () => { void desktop?.activity(null).catch(() => {}) }, [])
 }
 

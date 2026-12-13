@@ -18,7 +18,7 @@ Pobierz plik `MixStream-Android-<wersja>.apk` z [wydań Androida](https://github
 
 SoundCloud korzysta z oficjalnego widżetu. Podczas odtwarzania aplikacja udostępnia systemowe kontrolki Androida. YouTube korzysta z oficjalnego odtwarzacza osadzonego i wstrzymuje odtwarzanie po przejściu aplikacji do tła. MixStream zachowuje kolejkę i podejmuje próbę wznowienia po powrocie do aplikacji. W razie blokady automatycznego startu dotknij przycisku odtwarzania.
 
-Discord Rich Presence na Androidzie wymaga dostępu do Discord Social SDK. Panel deweloperski wymaga osobnego zgłoszenia i akceptacji warunków SDK. W tej wersji aplikacja Android nie wysyła statusu do Discorda.
+Opcję statusu słuchania włączysz w **Ustawienia → Discord**. Discord na telefonie musi być zainstalowany i zalogowany. Wybierz, które informacje o utworze udostępniać. Link do playlisty pojawia się po potwierdzeniu jej publicznej widoczności. Pauza, zakończenie utworu lub wyłączenie opcji usuwa status.
 
 ### Budowanie i wydawanie
 
@@ -26,6 +26,8 @@ Discord Rich Presence na Androidzie wymaga dostępu do Discord Social SDK. Panel
 - Pakiet produkcyjny to `io.github.snipergames.mixstream`. Supabase dopuszcza adres `io.github.snipergames.mixstream://auth/callback`. Lokalna kompilacja debug używa osobnego identyfikatora pakietu.
 - Wydanie uruchamia gałąź `release/android-X.Y.Z`. Podnieś `versionName` oraz `versionCode` w `apps/android/app/build.gradle`. Kod wersji to `X * 1000000 + Y * 1000 + Z`.
 - Workflow pobiera klucz PKCS#12 i hasło z sekretu `MIXSTREAM_ANDROID_SIGNING`. Produkcyjne APK używają klucza o odcisku SHA-256 zapisanym w workflow. Właściciel ma prywatną kopię klucza i hasła do odzyskiwania. Odtwórz sekret z tej kopii przy przenosinach CI. Utrata klucza uniemożliwi aktualizację już zainstalowanych APK.
+- Do lokalnej kompilacji Androida z Discordem ustaw `DISCORD_SDK_AAR` na bezwzględną ścieżkę do oficjalnego `discord_partner_sdk.aar` w wersji 1.11.25595. Ta kompilacja używa NDK 27.3.13750724 i CMake 3.31.5.
+- Wydanie Androida pobiera kopię SDK z sekretu `MIXSTREAM_ANDROID_DISCORD_SDK`. Sekret JSON zawiera `url` do zaszyfrowanej kopii, `key` do odszyfrowania i sumę `sha256` zaszyfrowanego pliku. Odnów tymczasowy link przed nową kompilacją wydania. Workflow sprawdza sumę zaszyfrowanej kopii i oryginalnego SDK.
 - GitHub Actions instaluje i otwiera podpisane APK na emulatorze przed opublikowaniem tagu `android-X.Y.Z`.
 
 ### Test na Samsungu Galaxy S23 Ultra

@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Android 1.0.2
+
+- Dodano dobrowolny status słuchania w aplikacji Discord na telefonie.
+- Status może zawierać dane odtwarzanego utworu, postęp i przycisk publicznej playlisty.
+
 ## Android 1.0.1
 
 - Dopasowano układ aplikacji do paska statusu, paska nawigacji i wycięcia ekranu.

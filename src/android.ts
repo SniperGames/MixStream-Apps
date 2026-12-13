@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { App } from '@capacitor/app'
+import type { DiscordActivity, DiscordStatus } from './android-discord'
 
 export const isAndroid = Capacitor.getPlatform() === 'android' && Capacitor.isNativePlatform()
 export const androidCallback = 'io.github.snipergames.mixstream://auth/callback'
@@ -25,6 +26,10 @@ interface AndroidBridge {
   openLogin(args: { url: string }): Promise<void>
   edge(args: { name: string; body: Record<string, unknown>; token?: string }): Promise<EdgeResult>
   setMedia(args: { media: MediaState | null }): Promise<void>
+  getDiscordStatus(): Promise<{ status: DiscordStatus }>
+  setDiscordActivity(args: { activity: DiscordActivity | null }): Promise<void>
+  reconnectDiscord(): Promise<void>
+  addListener(name: 'discordStatus', fn: (event: { status: DiscordStatus }) => void): Promise<PluginListenerHandle>
   checkUpdate(): Promise<{ update?: Update }>
   installUpdate(args: { tag: string }): Promise<{ permissionRequired?: boolean }>
   addListener(name: 'media', fn: (event: MediaCommand) => void): Promise<PluginListenerHandle>

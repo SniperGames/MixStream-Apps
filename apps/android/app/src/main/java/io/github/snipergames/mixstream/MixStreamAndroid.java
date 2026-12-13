@@ -25,10 +25,12 @@ public class MixStreamAndroid extends Plugin {
     private final ExecutorService network = Executors.newFixedThreadPool(3);
     private EncryptedStorage storage;
     private ApkUpdates updates;
+    private DiscordPresence discord;
 
     @Override
     public void load() {
         storage = new EncryptedStorage(getContext());
+        discord = new DiscordPresence(getActivity(), status -> notifyListeners("discordStatus", new JSObject().put("status", status)));
         updates = new ApkUpdates(getContext(), percent -> notifyListeners("updateProgress", new JSObject().put("percent", percent)));
     }
 
@@ -144,6 +146,28 @@ public class MixStreamAndroid extends Plugin {
     }
 
     @PluginMethod
+    public void getDiscordStatus(PluginCall call) {
+        getActivity().runOnUiThread(() -> call.resolve(new JSObject().put("status", discord.status())));
+    }
+
+    @PluginMethod
+    public void setDiscordActivity(PluginCall call) {
+        JSObject activity = call.getObject("activity");
+        getActivity().runOnUiThread(() -> {
+            discord.update(activity);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void reconnectDiscord(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            discord.reconnect();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void checkUpdate(PluginCall call) {
         network.execute(() -> {
             try {
@@ -182,6 +206,7 @@ public class MixStreamAndroid extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        discord.close();
         PlaybackService.detach(this);
         network.shutdownNow();
     }

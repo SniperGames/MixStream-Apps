@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { cloud, cloudRequest, forget, ServiceError, signIn, useAccount, useMusic } from './cloud'
 import { android, minimizeAndroid, onAndroidActive, onAndroidBack, youtubeMayPlay } from './android'
 import { AndroidSettings, AndroidUpdateNotice, useAndroidUpdates } from './android-settings'
-import { DesktopSettings, DesktopUpdateNotice, useDesktop, usePresence } from './desktop'
+import { DesktopSettings, DesktopUpdateNotice, useDesktop, useDesktopPresence } from './desktop'
+import { AndroidDiscordSettings, useAndroidDiscord, useAndroidPresence } from './android-discord'
+import { usePublicPlayback } from './presence'
 import {
   appendPlaylistUpdates, formatTime, initial, jumpNext, jumpPrevious, makeEntry, makePlaylist, move, normalizeState,
   parseSource, playlistCover, playlistSource,
@@ -106,6 +108,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
   const currentData = current ? info(current.song) : undefined
   const desktop = useDesktop()
   const androidUpdates = useAndroidUpdates()
+  const discord = useAndroidDiscord()
   const youtubeResume = useRef<string | undefined>(undefined)
   const playbackList = playlists.find(item => item.id === session.playlistId)
   const playbackEntry = current?.playlistEntryId
@@ -113,8 +116,8 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
     playbackEntry?.startsWith(session.playlistId.slice('public:'.length) + ':') ? session.playlistId : null
   const ownsPlaybackEntry = playbackEntry && playbackList?.isPublic &&
     playbackList.tracks.some(entry => entry.id === playbackEntry)
-  usePresence({
-    enabled: Boolean(desktop.settings?.discordEnabled),
+  const presence = usePublicPlayback({
+    enabled: Boolean(desktop.settings?.discordEnabled || (android && discord.options.enabled)),
     owner: accountId, playlistId: publicPlaybackId ?? (ownsPlaybackEntry ? playbackList!.id : null),
     ownPlaylistIsPublic: Boolean(ownsPlaybackEntry),
     playback: current && sourceOpen && (active || playerStatus === 'paused') ? {
@@ -122,6 +125,8 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
       cover: currentData?.image, duration: duration || currentData?.duration || 0, offset: position, playing: active,
     } : null,
   })
+  useDesktopPresence(Boolean(desktop.settings?.discordEnabled), presence)
+  useAndroidPresence(discord.options, presence, t)
   const last = useRef({ session, sourceOpen })
   last.current = { session, sourceOpen }
 
@@ -898,6 +903,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
             'Uses related SoundCloud tracks or artist search on YouTube.')}</small>}
         </div>
         <DesktopSettings t={t} state={desktop} />
+        <AndroidDiscordSettings t={t} state={discord} />
         <AndroidSettings t={t} state={androidUpdates} />
         <div className="settings-card"><h2>{t('Kopia danych', 'Data backup')}</h2>
           <div className="button-row">
