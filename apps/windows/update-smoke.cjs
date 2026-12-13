@@ -30,7 +30,7 @@ async function run() {
   const fullInstaller = join(installerDir, name)
   assert.ok(statSync(fullInstaller).size > 50 * 1024 * 1024)
   const server = createServer((request, response) => {
-    const file = request.url?.slice(1)
+    const file = new URL(request.url, 'http://127.0.0.1').pathname.slice(1)
     if (!['latest.yml', 'latest.yml.sig', name].includes(file)) {
       response.writeHead(404).end()
       return

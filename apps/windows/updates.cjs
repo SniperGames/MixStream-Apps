@@ -55,7 +55,9 @@ function createUpdates({ app, appConfig, onState, autoDownload, onInstall }) {
     updater.on('download-progress', progress => emit({ progress: Math.round(progress.percent) }))
     updater.on('update-downloaded', event => { downloaded = event.downloadedFile })
     updater.on('error', () => { if (!running) emit({ status: 'error' }) })
-    setTimeout(() => void perform('check'), 10000).unref()
+    setTimeout(() => {
+      if (state.status === 'idle') void perform('check')
+    }, 10000).unref()
     setInterval(() => {
       if (!['downloaded', 'scheduled', 'available'].includes(state.status)) void perform('check')
     }, interval).unref()
