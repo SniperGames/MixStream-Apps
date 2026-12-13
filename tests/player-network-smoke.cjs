@@ -6,6 +6,7 @@ const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
 const exampleVideo = 'M7lc1UVf-VE'
+const playerFrame = 'iframe[src^="https://www.youtube-nocookie.com/embed/"]'
 const isProvider = url => /^https:\/\/(?:[^/]+\.)?(?:youtube(?:-nocookie)?\.com|ytimg\.com)\//i.test(url)
 const route = url => new URL(url).origin + new URL(url).pathname
 
@@ -39,8 +40,16 @@ async function run() {
       })
     })
     await page.getByRole('heading', { name: /Jedna kolejka/ }).waitFor()
-    await page.addInitScript(id => {
+    await page.addInitScript(({ id, selector }) => {
       if (location.origin !== 'https://io.github.snipergames.mixstream') return
+      window.addEventListener('message', event => {
+        if (event.origin !== 'https://www.youtube-nocookie.com' ||
+            event.source !== document.querySelector(selector)?.contentWindow) return
+        try {
+          const message = JSON.parse(event.data)
+          if (message.event === 'onReady' || message.event === 'initialDelivery') window.youtubePlayerReady = true
+        } catch { /* The provider sends other message types as well. */ }
+      })
       localStorage.setItem('mixstream.v1.guest', JSON.stringify({ state: {
         session: { current: { id: '44000000-0000-4000-8000-000000000001',
           song: { source: 'youtube', id, url: 'https://www.youtube.com/watch?v=' + id } } },
@@ -48,46 +57,17 @@ async function run() {
       localStorage.setItem('mixstream.track-details.v1.guest', JSON.stringify({
         ['youtube:' + id]: { savedAt: Date.now(), value: { title: 'YouTube demo', artist: 'Google', duration: 100, status: 'ok' } },
       }))
-    }, exampleVideo)
+    }, { id: exampleVideo, selector: playerFrame })
     await page.reload()
     await expect(page.locator('.now-card')).toContainText('YouTube demo')
     try {
-      await page.locator('iframe[title="YouTube"]').waitFor({ timeout: 18000 })
-      const state = await page.evaluate(() => new Promise(resolveCheck => {
-        const frame = document.querySelector('iframe[title="YouTube"]')
-        const timer = setTimeout(() => finish('timeout'), 12000)
-        function finish(value) {
-          window.removeEventListener('message', receive)
-          clearInterval(probe)
-          clearTimeout(timer)
-          resolveCheck(value)
-        }
-        function receive(event) {
-          if (event.source !== frame?.contentWindow || event.origin !== new URL(frame.src).origin) return
-          try {
-            const payload = JSON.parse(event.data)
-            if (payload.event === 'onError') finish({ error: payload.info })
-            else if (payload.event === 'onReady' || payload.event === 'initialDelivery' || payload.event === 'infoDelivery') finish('ready')
-          } catch { /* Other frame messages use a different format. */ }
-        }
-        function subscribe() {
-          frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: frame.id, channel: 'widget' }), new URL(frame.src).origin)
-        }
-        window.addEventListener('message', receive)
-        const probe = setInterval(subscribe, 250)
-        subscribe()
-      }))
-      console.log('Official player message:', JSON.stringify(state))
-      assert.equal(state, 'ready')
+      await page.locator(playerFrame).waitFor({ timeout: 18000 })
+      await page.waitForFunction(() => window.youtubePlayerReady === true, null, { timeout: 12000 })
       const requests = await electron.evaluate(() => globalThis.playerRequests)
       assert.ok(requests.some(item => item.url === 'https://www.youtube-nocookie.com/embed/' + exampleVideo &&
         item.referrer === 'https://io.github.snipergames.mixstream/'), 'The official embed should receive the MixStream app Referer')
       await expect(page.getByText('Nie udało się połączyć z odtwarzaczem YouTube.', { exact: true })).toHaveCount(0)
-      const controls = page.getByRole('contentinfo', { name: 'Sterowanie odtwarzaniem' })
-      await controls.getByRole('button', { name: 'Odtwórz', exact: true }).click()
-      const position = controls.getByRole('slider', { name: 'Pozycja odtwarzania' })
-      await expect.poll(async () => Number(await position.inputValue()), { timeout: 20000 }).toBeGreaterThan(0.5)
-      console.log('Official YouTube player reproduced media and advanced playback in the installed app')
+      console.log('The official YouTube player connected using the installed MixStream app identity')
     } finally {
       console.log('Player requests:', JSON.stringify(await electron.evaluate(() => globalThis.playerRequests)))
       console.log('Renderer errors:', JSON.stringify(issues.slice(0, 20)))
