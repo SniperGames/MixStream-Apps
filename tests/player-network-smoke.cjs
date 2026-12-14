@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
 const { _electron } = require('playwright')
 const { expect } = require('@playwright/test')
 const { mkdtemp } = require('node:fs/promises')
@@ -105,9 +106,11 @@ async function checkPlayback(executable) {
 async function run() {
   const candidate = await checkPlayback(process.argv[2])
   if (candidate === 'playing') return
-  const baseline = process.argv[3]
-  assert.ok(baseline, 'Live playback did not start and no published baseline was supplied')
-  assert.equal(await checkPlayback(baseline), candidate, 'The published app plays in this environment while the candidate requires recovery')
+  const [baselineInstaller, baselineDir] = process.argv.slice(3)
+  assert.ok(baselineInstaller && baselineDir, 'Live playback did not start and no published baseline was supplied')
+  execFileSync(resolve(baselineInstaller), ['/S', '/D=' + resolve(baselineDir)], { timeout: 120000, stdio: 'inherit' })
+  assert.equal(await checkPlayback(join(baselineDir, 'MixStream.exe')), candidate,
+    'The published app plays in this environment while the candidate requires recovery')
   console.log('::warning::Live YouTube media could not be verified. Both installed versions loaded the official player, sent the application Referer, and showed the same playback recovery state.')
 }
 run().catch(error => { console.error(error); process.exitCode = 1 })

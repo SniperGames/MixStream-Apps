@@ -68,9 +68,7 @@ jobs:
           $sum = ((Invoke-RestMethod "$baselineRelease/SHA256SUMS.txt") -split '\s+')[0]
           if ((Get-FileHash $baselineInstaller -Algorithm SHA256).Hash -ne $sum) { throw 'Unexpected baseline installer checksum' }
           $baselineDir = Join-Path $env:RUNNER_TEMP 'MixStreamPreviousSmoke'
-          $baselineProcess = Start-Process $baselineInstaller -ArgumentList @('/S', "/D=$baselineDir") -PassThru -Wait
-          if ($baselineProcess.ExitCode -ne 0) { throw "Baseline setup exited with $($baselineProcess.ExitCode)" }
-          node tests/player-network-smoke.cjs "$dir/MixStream.exe" "$baselineDir/MixStream.exe"
+          node tests/player-network-smoke.cjs "$dir/MixStream.exe" "$baselineInstaller" "$baselineDir"
       - name: Sign release manifest
         env:
           MIXSTREAM_WINDOWS_UPDATE_KEY: ${{ secrets.MIXSTREAM_WINDOWS_UPDATE_KEY }}
