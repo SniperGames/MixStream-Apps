@@ -3,6 +3,8 @@ const { _electron } = require('playwright')
 const { expect } = require('@playwright/test')
 const { createHash } = require('node:crypto')
 const { resolve } = require('node:path')
+const { wrappedHistory } = require('../../tests/wrapped-history.cjs')
+const history = wrappedHistory()
 
 async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const accountId = '51000000-0000-4000-8000-000000000001'
@@ -10,7 +12,7 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const api = 'https://cxcxzurtdyzefbqlijua.supabase.co'
   const authStorageKey = 'sb-cxcxzurtdyzefbqlijua-auth-token'
   // The installed app forwards HTTPS through Electron's session rather than the page's network.
-  await electron.evaluate(({ session, shell }, { api, accountId }) => {
+  await electron.evaluate(({ session, shell }, { api, accountId, history }) => {
     shell.openExternal = async url => { globalThis.testAuthorizationUrl = url }
     const profile = session.fromPartition('persist:mixstream')
     const upstream = profile.fetch.bind(profile)
@@ -31,9 +33,13 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
           { id: '55000000-0000-4000-8000-000000000001', name: 'Playlista z konta testowego', tracks: [] },
         ] } }], { headers })
       }
+      if (request.headers.get('authorization') === 'Bearer fixture') {
+        if (url.pathname === '/rest/v1/listening_preferences') return Response.json([history.preferences], { headers })
+        if (url.pathname === '/rest/v1/listening_events') return Response.json(history.events, { headers })
+      }
       return new Response(null, { status: 404, headers })
     }
-  }, { api, accountId })
+  }, { api, accountId, history })
   await page.getByRole('button', { name: 'Zaloguj przez Google', exact: true }).click()
   const captureUrl = () => electron.evaluate(() => globalThis.testAuthorizationUrl)
   await expect.poll(captureUrl, { timeout: 10000 }).toMatch(/^https:\/\//)
@@ -57,6 +63,11 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const stored = await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key), authStorageKey)
   assert.equal(JSON.parse(stored).user.id, accountId)
   assert.equal(await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key + '-flows-code-verifier'), authStorageKey), null)
+  await page.evaluate(({ accountId, trackKey, metadata }) => {
+    localStorage.setItem('mixstream.track-details.v1.' + accountId, JSON.stringify({
+      [trackKey]: { value: metadata, savedAt: Date.now() },
+    }))
+  }, { accountId, trackKey: history.trackKey, metadata: history.metadata })
   await page.reload()
   await expect(page.getByText('Zsynchronizowano', { exact: true })).toBeVisible()
 }
@@ -77,7 +88,7 @@ async function verifyWrappedAudio(page) {
     return audio && { time: audio.currentTime, paused: audio.paused, src: audio.currentSrc }
   })
   await page.getByRole('button', { name: 'Statystyki', exact: true }).click()
-  await page.getByRole('button', { name: 'Zobacz demonstrację', exact: true }).click()
+  await page.getByRole('button', { name: 'Odkryj swój Wrapped', exact: true }).click()
   const wrapped = page.getByRole('dialog')
   await expect.poll(async () => (await readAudio())?.time ?? 0, { timeout: 10000 }).toBeGreaterThan(0.1)
   assert.match((await readAudio()).src, /^https:\/\/io\.github\.snipergames\.mixstream\/assets\/wrapped-pulse-.*\.mp3$/)
@@ -105,12 +116,12 @@ async function smoke() {
     }))
     assert.ok(native.nodeDisabled)
     assert.equal(native.settings.crypto, true)
-    await verifyWrappedAudio(page)
     await page.getByRole('button', { name: 'Stwórz playlistę', exact: true }).click()
     await page.getByRole('dialog').getByRole('textbox').first().fill('Test instalatora Windows')
     await page.getByRole('dialog').getByRole('button', { name: /Zapisz|Utwórz/ }).click()
     await page.getByRole('heading', { name: 'Test instalatora Windows' }).waitFor()
     await verifyGoogleSignIn(electron, page, native.settings.callbackUrl)
+    await verifyWrappedAudio(page)
     await page.getByRole('button', { name: 'Ustawienia', exact: true }).click()
     await page.getByRole('heading', { name: 'Discord', exact: true }).waitFor()
     assert.equal(await page.getByRole('checkbox', { name: 'Udostępniaj aktywność słuchania' }).isChecked(), false)

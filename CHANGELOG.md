@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Windows 1.0.6
+
+- Wrapped pokazuje podsumowanie zapisanych odsłuchów. Usunięto demonstrację.
+
 ## Windows 1.0.5
 
 - Naprawiono odtwarzanie podkładu muzycznego w MixStream Wrapped.
