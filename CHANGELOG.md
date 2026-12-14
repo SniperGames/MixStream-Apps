@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Windows 1.0.4
+
+- Wrapped przewija plansze automatycznie i pokazuje postęp relacji.
+- Nowe animacje danych, wyróżniona okładka utworu roku i autorski podkład dobierany do historii słuchania z wyciszeniem.
+
 ## Windows 1.0.3
 
 - Statystyki słuchania SoundCloud, prywatna historia zsynchronizowana na koncie i MixStream Wrapped.

@@ -148,4 +148,4 @@ jobs:
           gh release create "windows-preview-$VERSION" release/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "MixStream Windows $VERSION (testy)" \
-            --notes "Dodano MixStream Wrapped i prywatne statystyki słuchania SoundCloud z synchronizacją na koncie. Windows 10/11 x64."
+            --notes "Wrapped odtwarza plansze automatycznie. Dodano animowane rankingi, finał i autorski podkład dobierany do historii słuchania. Windows 10/11 x64."
