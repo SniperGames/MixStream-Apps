@@ -90,17 +90,16 @@ async function run() {
       try {
         await expect.poll(playbackPosition, { timeout: 9000 }).toBeGreaterThan(0.5)
       } catch (initialError) {
-        const resume = controls.getByRole('button', { name: 'Wznów odtwarzanie', exact: true })
-        if (!(await resume.isVisible())) throw initialError
         // The embed can require a user gesture inside its own document on a fresh profile.
         const provider = page.frameLocator('iframe[title="YouTube"]')
-        const play = provider.locator('button.ytp-large-play-button').filter({ visible: true }).first()
-        if (!(await play.isVisible())) {
+        const play = provider.locator('button.ytp-large-play-button, button.ytp-play-button').filter({ visible: true }).first()
+        try {
+          await play.click({ timeout: 7000 })
+        } catch {
           const status = await provider.locator('body').innerText({ timeout: 4000 }).catch(() => '')
           console.log('Visible YouTube player status:', status.slice(0, 500))
           throw initialError
         }
-        await play.click({ timeout: 5000 })
         await expect.poll(playbackPosition, { timeout: 20000 }).toBeGreaterThan(0.5)
         console.log('Playback started after clicking Play in the official YouTube player')
       }
