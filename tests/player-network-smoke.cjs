@@ -53,9 +53,9 @@ async function checkPlayback(executable) {
     await page.reload()
     await expect(page.locator('.now-card')).toContainText('YouTube demo')
     try {
-      await page.locator('iframe[title="YouTube"]').waitFor({ timeout: 18000 })
+      await page.locator('.source-frame.youtube > iframe').waitFor({ timeout: 18000 })
       const state = await page.evaluate(() => new Promise(resolveCheck => {
-        const frame = document.querySelector('iframe[title="YouTube"]')
+        const frame = document.querySelector('.source-frame.youtube > iframe')
         const timer = setTimeout(() => finish('timeout'), 12000)
         function finish(value) {
           window.removeEventListener('message', receive)
