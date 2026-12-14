@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Windows 1.0.3
+
+- Statystyki słuchania SoundCloud, prywatna historia zsynchronizowana na koncie i MixStream Wrapped.
+- Odtwarzanie automatyczne i losowe z playlist wlicza się do statystyk SoundCloud.
+
 ## 1.0.2 — Windows
 
 - Naprawiono połączenie z oficjalnym odtwarzaczem YouTube w aplikacji Windows.
