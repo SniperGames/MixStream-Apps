@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Android 1.0.6
+
+- Wrapped pokazuje podsumowanie zapisanych odsłuchów. Usunięto demonstrację.
+
 ## Android 1.0.5
 
 - Wrapped przewija plansze automatycznie i pokazuje postęp relacji.

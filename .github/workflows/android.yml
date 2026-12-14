@@ -149,6 +149,6 @@ jobs:
           checksum="$(dirname "$apk")/SHA256SUMS.txt"
           (cd "$(dirname "$apk")" && sha256sum --check SHA256SUMS.txt)
           tag="android-$version"
-          notes='Wrapped odtwarza plansze automatycznie. Dodano animowane rankingi, finał i autorski podkład dobierany do historii słuchania.'
+          notes='Usunięto demonstrację MixStream Wrapped.'
           gh release create "$tag" "$apk" "$checksum" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MixStream Android $version" --notes "$notes" --latest=false

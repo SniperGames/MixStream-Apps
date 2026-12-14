@@ -14,8 +14,8 @@ android {
         applicationId "io.github.snipergames.mixstream"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1000005
-        versionName "1.0.5"
+        versionCode 1000006
+        versionName "1.0.6"
         buildConfigField 'boolean', 'DISCORD_SDK', discordSdk != null ? 'true' : 'false'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
