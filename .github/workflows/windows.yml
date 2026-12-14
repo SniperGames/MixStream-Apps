@@ -60,7 +60,17 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
           node apps/windows/smoke.cjs "$dir/MixStream.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node tests/player-network-smoke.cjs "$dir/MixStream.exe"
+          $baselineRelease = 'https://github.com/SniperGames/MixStream-Apps/releases/download/windows-preview-1.0.2'
+          $baselineName = 'MixStream-Windows-Setup-1.0.2.exe'
+          $baselineInstaller = Join-Path $env:RUNNER_TEMP $baselineName
+          curl.exe -fsSL --retry 3 "$baselineRelease/$baselineName" -o $baselineInstaller
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sum = ((Invoke-RestMethod "$baselineRelease/SHA256SUMS.txt") -split '\s+')[0]
+          if ((Get-FileHash $baselineInstaller -Algorithm SHA256).Hash -ne $sum) { throw 'Unexpected baseline installer checksum' }
+          $baselineDir = Join-Path $env:RUNNER_TEMP 'MixStreamPreviousSmoke'
+          $baselineProcess = Start-Process $baselineInstaller -ArgumentList @('/S', "/D=$baselineDir") -PassThru -Wait
+          if ($baselineProcess.ExitCode -ne 0) { throw "Baseline setup exited with $($baselineProcess.ExitCode)" }
+          node tests/player-network-smoke.cjs "$dir/MixStream.exe" "$baselineDir/MixStream.exe"
       - name: Sign release manifest
         env:
           MIXSTREAM_WINDOWS_UPDATE_KEY: ${{ secrets.MIXSTREAM_WINDOWS_UPDATE_KEY }}
