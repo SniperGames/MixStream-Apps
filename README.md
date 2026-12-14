@@ -16,7 +16,7 @@ Pobierz plik `MixStream-Android-<wersja>.apk` z [wydań Androida](https://github
 
 **Ustawienia → Aktualizacje MixStream** sprawdzają wydania Androida. Aplikacja pobiera APK i weryfikuje sumę SHA-256, podpis, identyfikator oraz numer wersji przed otwarciem systemowego instalatora. Jeżeli Android poprosi o zezwolenie na instalację z MixStream, wróć do aplikacji i ponownie wybierz **Pobierz i zainstaluj**.
 
-SoundCloud korzysta z oficjalnego widżetu. Podczas odtwarzania aplikacja udostępnia systemowe kontrolki Androida. YouTube korzysta z oficjalnego odtwarzacza osadzonego i wstrzymuje odtwarzanie po przejściu aplikacji do tła. MixStream zachowuje kolejkę i podejmuje próbę wznowienia po powrocie do aplikacji. W razie blokady automatycznego startu dotknij przycisku odtwarzania.
+SoundCloud i YouTube korzystają z osadzonych odtwarzaczy. Podczas odtwarzania MixStream udostępnia systemowe kontrolki Androida. Jeśli YouTube zatrzyma utwór przy blokowaniu ekranu, MixStream podejmuje próbę wznowienia od zapisanej pozycji i zachowuje kolejkę.
 
 Opcję statusu słuchania włączysz w **Ustawienia → Discord**. Discord na telefonie musi być zainstalowany i zalogowany. Wybierz, które informacje o utworze udostępniać. Link do playlisty pojawia się po potwierdzeniu jej publicznej widoczności. Pauza, zakończenie utworu lub wyłączenie opcji usuwa status.
 
@@ -34,7 +34,7 @@ Opcję statusu słuchania włączysz w **Ustawienia → Discord**. Discord na te
 
 1. Zainstaluj APK, zaloguj się przez Google i sprawdź swoje playlisty. Dodaj utwór do kolejki na telefonie, a potem sprawdź kolejkę na stronie lub w aplikacji Windows.
 2. Odtwórz utwór SoundCloud, zgaś ekran i sprawdź następny utwór, pauzę oraz przyciski słuchawek. Odłącz słuchawki i sprawdź, czy odtwarzanie się wstrzyma.
-3. Zmień źródło w obie strony. Przy YouTube zgaś ekran, potem wróć do MixStream i sprawdź pozycję utworu.
+3. Zmień źródło w obie strony. Przy YouTube zgaś ekran i sprawdź, czy gra ten sam utwór oraz czy następny uruchamia się bez odblokowania telefonu.
 4. Sprawdź aktualizacje w ustawieniach. Po wydaniu kolejnej wersji zainstaluj ją z aplikacji i sprawdź zachowanie sesji i kolejki.
 
 ## Rozwój

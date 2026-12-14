@@ -7,6 +7,7 @@ export const androidCallback = 'io.github.snipergames.mixstream://auth/callback'
 const pendingKey = 'mixstream-android-login'
 
 export type MediaState = {
+  entryId: string
   source: 'youtube' | 'soundcloud'
   title: string
   artist: string
@@ -17,7 +18,12 @@ export type MediaState = {
 }
 export type Update = { version: string; versionCode: number; notes: string; tag: string }
 type EdgeResult = { ok: boolean; data: unknown }
-type MediaCommand = { action: 'play' | 'pause' | 'resume' | 'previous' | 'next' | 'seek'; position?: number }
+type MediaCommand = {
+  action: 'play' | 'pause' | 'reloadAfterLock' | 'previous' | 'next' | 'seek'
+  position?: number
+  entryId?: string
+  early?: boolean
+}
 
 interface AndroidBridge {
   storageGet(args: { key: string }): Promise<{ value: string | null }>
@@ -100,10 +106,3 @@ export function onAndroidActive(handler: (active: boolean) => void) {
 export function minimizeAndroid() {
   void App.minimizeApp()
 }
-
-let appVisible = true
-export function youtubeMayPlay() {
-  return !isAndroid || (appVisible && !document.hidden)
-}
-
-if (isAndroid) onAndroidActive(active => { appVisible = active })

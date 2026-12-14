@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { cloud, cloudRequest, forget, ServiceError, signIn, useAccount, useMusic } from './cloud'
-import { android, minimizeAndroid, onAndroidActive, onAndroidBack, youtubeMayPlay } from './android'
+import { android, minimizeAndroid, onAndroidBack } from './android'
 import { AndroidSettings, AndroidUpdateNotice, useAndroidUpdates } from './android-settings'
 import { DesktopSettings, DesktopUpdateNotice, useDesktop, useDesktopPresence } from './desktop'
 import { AndroidDiscordSettings, useAndroidDiscord, useAndroidPresence } from './android-discord'
@@ -109,7 +109,6 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
   const desktop = useDesktop()
   const androidUpdates = useAndroidUpdates()
   const discord = useAndroidDiscord()
-  const youtubeResume = useRef<string | undefined>(undefined)
   const playbackList = playlists.find(item => item.id === session.playlistId)
   const playbackEntry = current?.playlistEntryId
   const publicPlaybackId = session.playlistId?.startsWith('public:') &&
@@ -446,7 +445,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
   }, [sourceOpen, metadataBlocked, current?.id])
   const mediaControls = useRef({ togglePlayback, previous, next, seek })
   mediaControls.current = { togglePlayback, previous, next, seek }
-  const androidEvents = useRef({ back: () => {}, visibility: () => {}, loginError: () => {} })
+  const androidEvents = useRef({ back: () => {}, loginError: () => {} })
   androidEvents.current = {
     back: () => {
       if (modal) setModal(undefined)
@@ -457,34 +456,12 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
       else if (page !== 'home') go('home')
       else minimizeAndroid()
     },
-    visibility: () => {
-      const entry = stateRef.current.session.current
-      if (entry?.song.source !== 'youtube') {
-        youtubeResume.current = undefined
-        return
-      }
-      if (!youtubeMayPlay()) {
-        if (active || (sourceOpen && playerStatus === 'loading' && autoStart.current)) youtubeResume.current = entry.id
-        if (youtubeResume.current === entry.id) {
-          autoStart.current = false
-          adapter.current?.pause()
-          savePosition(clock.current)
-        }
-      } else if (youtubeResume.current === entry.id) {
-        youtubeResume.current = undefined
-        if (adapter.current) adapter.current.play()
-        else autoStart.current = true
-      }
-    },
     loginError: () => notify(message(new ServiceError('desktopSession'), t), true),
   }
   useEffect(() => {
     if (!android) return
     const back = onAndroidBack(() => androidEvents.current.back())
-    const visibility = () => androidEvents.current.visibility()
-    const activeChange = onAndroidActive(visibility)
     const loginError = () => androidEvents.current.loginError()
-    document.addEventListener('visibilitychange', visibility)
     window.addEventListener('mixstream-android-login-error', loginError)
     const media = android.addListener('media', event => {
       if (event.action === 'play') adapter.current?.play()
@@ -492,11 +469,12 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
       if (event.action === 'previous') mediaControls.current.previous()
       if (event.action === 'next') void mediaControls.current.next('manual')
       if (event.action === 'seek' && typeof event.position === 'number') mediaControls.current.seek(event.position)
+      if (event.action === 'reloadAfterLock' && event.entryId === stateRef.current.session.current?.id) {
+        adapter.current?.reloadAfterLock?.(clock.current, event.early === true)
+      }
     })
     return () => {
       back?.()
-      activeChange?.()
-      document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('mixstream-android-login-error', loginError)
       void media.then(listener => listener.remove())
       void android?.setMedia({ media: null }).catch(() => {})
@@ -506,10 +484,11 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
     if (!android) return
     const unavailable = playerStatus === 'idle' || playerStatus === 'failed' || playerStatus === 'blocked' ||
       playerStatus === 'error' || playerStatus === 'ended'
-    void android.setMedia({ media: current?.song.source === 'soundcloud' && sourceOpen && !unavailable ? {
-      source: 'soundcloud',
-      title: currentData?.title ?? 'SoundCloud',
-      artist: currentData?.artist ?? 'SoundCloud',
+    void android.setMedia({ media: current && sourceOpen && !unavailable ? {
+      entryId: current.id,
+      source: current.song.source,
+      title: currentData?.title ?? 'MixStream',
+      artist: currentData?.artist ?? (current.song.source === 'youtube' ? 'YouTube' : 'SoundCloud'),
       playing: active,
       paused: playerStatus === 'paused',
       position: Math.floor(position / 5) * 5,

@@ -135,13 +135,20 @@ public class MixStreamAndroid extends Plugin {
         JSObject media = call.getObject("media");
         getActivity().runOnUiThread(() -> {
             PlaybackService.update(this, media);
+            refreshPlaybackVisibility();
             call.resolve();
         });
     }
 
-    void mediaAction(String action, long positionMillis) {
+    void refreshPlaybackVisibility() {
+        if (getBridge().getWebView() instanceof PlaybackWebView view) view.refreshPlaybackVisibility();
+    }
+
+    void mediaAction(String action, long positionMillis, String entryId, boolean early) {
         JSObject event = new JSObject().put("action", action);
         if (positionMillis >= 0) event.put("position", positionMillis / 1000.0);
+        if (entryId != null) event.put("entryId", entryId);
+        if (early) event.put("early", true);
         notifyListeners("media", event);
     }
 

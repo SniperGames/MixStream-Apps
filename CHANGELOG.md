@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Android 1.0.3
+
+- Odtwarzanie YouTube i przechodzenie do kolejnych utworów przy zgaszonym ekranie.
+- Sterowanie YouTube z ekranu blokady i automatyczna próba wznowienia utworu po przerwie przy blokowaniu telefonu.
+
 ## Android 1.0.2
 
 - Dodano dobrowolny status słuchania w aplikacji Discord na telefonie.

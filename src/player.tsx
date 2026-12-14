@@ -1,5 +1,4 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { youtubeMayPlay } from './android'
 import { type QueueEntry } from './model'
 import { loadSoundCloud, loadYouTube, soundFrame, soundInfo } from './providers'
 import type { SongInfo } from './model'
@@ -7,6 +6,7 @@ import type { SongInfo } from './model'
 export type Adapter = {
   play(): void
   pause(): void
+  reloadAfterLock?(position: number, early: boolean): void
   seek(seconds: number): void
   volume(value: number): void
 }
@@ -49,6 +49,7 @@ export function SourcePlayer(props: Props) {
     let pausedByUser = false
     let dispose = () => {}
     let autoplayTimer: ReturnType<typeof setTimeout> | null = null
+    let reloadingAfterLock: 'early' | 'fallback' | undefined
     let retryWhenVisible = false
     const timeout = setTimeout(() => {
       if (ready) return
@@ -66,6 +67,7 @@ export function SourcePlayer(props: Props) {
     function cancelPlaybackAttempt() {
       if (autoplayTimer) clearTimeout(autoplayTimer)
       autoplayTimer = null
+      reloadingAfterLock = undefined
       retryWhenVisible = false
     }
     function failYouTube() {
@@ -82,13 +84,19 @@ export function SourcePlayer(props: Props) {
       try { operation() } catch { failYouTube() }
     }
     function playbackBlocked() {
+      const early = reloadingAfterLock === 'early'
       cancelPlaybackAttempt()
       if (disposed) return
+      if (early) {
+        report('paused')
+        return
+      }
       retryWhenVisible = document.hidden
       report('blocked')
     }
-    function playWithFallback(startPlayback: () => void) {
+    function playWithFallback(startPlayback: () => void, lockReload?: typeof reloadingAfterLock) {
       cancelPlaybackAttempt()
+      reloadingAfterLock = lockReload
       autoplayTimer = setTimeout(playbackBlocked, 6000)
       startPlayback()
     }
@@ -130,7 +138,7 @@ export function SourcePlayer(props: Props) {
           if (advanceTimer) clearTimeout(advanceTimer)
           advanceTimer = null
         }
-        function syncYouTube(forcePlay = false) {
+        function syncYouTube(forcePlay = false, lock?: { position: number; mode: 'early' | 'fallback' }) {
           const { entry: current, youtubeQueue, start, auto } = latest.current
           if (current.id !== entry.id) resume = undefined
           const queue = typeof player.loadPlaylist === 'function' && youtubeQueue.length ? youtubeQueue : [current]
@@ -141,8 +149,8 @@ export function SourcePlayer(props: Props) {
           // Reuse the active iframe. A YouTube run can advance inside the player,
           // without a fresh iframe or a new play command when the next video starts.
           const sameTrack = loaded[index]?.id === current.id
-          const position = sameTrack && !resume ? player.getCurrentTime() : start
-          const shouldPlay = youtubeMayPlay() && (forcePlay || (sameTrack ? playing : auto))
+          const position = lock?.position ?? (sameTrack && !resume ? player.getCurrentTime() : start)
+          const shouldPlay = forcePlay || (sameTrack ? playing : auto)
           if (shouldPlay && resume === 'cued') resume = 'starting'
           cancelAdvanceTimer()
           cancelPlaybackAttempt()
@@ -150,11 +158,11 @@ export function SourcePlayer(props: Props) {
           index = 0
           if (queue.length > 1) {
             const ids = queue.map(item => item.song.id)
-            if (shouldPlay) playWithFallback(() => player.loadPlaylist(ids, 0, position))
+            if (shouldPlay) playWithFallback(() => player.loadPlaylist(ids, 0, position), lock?.mode)
             else player.cuePlaylist(ids, 0, position)
           } else {
             const args = { videoId: current.song.id, startSeconds: position }
-            if (shouldPlay) playWithFallback(() => player.loadVideoById(args))
+            if (shouldPlay) playWithFallback(() => player.loadVideoById(args), lock?.mode)
             else player.cueVideoById(args)
           }
         }
@@ -176,7 +184,7 @@ export function SourcePlayer(props: Props) {
               youtubeSync.current = () => callYouTube(syncYouTube)
               markReady({
                 play: () => callYouTube(() => {
-                  if (!youtubeMayPlay()) return
+                  pausedByUser = false
                   if (resume && latest.current.entry.id === entry.id) {
                     resume = 'cued'
                     syncYouTube(true)
@@ -190,6 +198,12 @@ export function SourcePlayer(props: Props) {
                   cancelPlaybackAttempt()
                   target.pauseVideo()
                 }),
+                reloadAfterLock: (position, early) => callYouTube(() => {
+                  if (pausedByUser || !latest.current.active) return
+                  const stoppedAt = target.getCurrentTime()
+                  const restartAt = Number.isFinite(stoppedAt) && stoppedAt > 0 ? stoppedAt : position
+                  syncYouTube(true, { position: restartAt, mode: early ? 'early' : 'fallback' })
+                }),
                 seek: seconds => callYouTube(() => target.seekTo(seconds, true)),
                 volume: value => callYouTube(() => target.setVolume(value)),
               }, false)
@@ -201,27 +215,24 @@ export function SourcePlayer(props: Props) {
                 return
               }
               if (data === 1) {
-                if (!youtubeMayPlay()) {
-                  player.pauseVideo()
-                  return
-                }
                 const resumed = resume !== undefined
                 resume = undefined
                 cancelAdvanceTimer()
                 cancelPlaybackAttempt()
                 syncPlayingIndex()
                 playing = true
+                pausedByUser = false
                 report('playing')
                 if (resumed && loaded[index]?.id === latest.current.entry.id) syncYouTube()
               }
-              if (data === 2 && !retryWhenVisible && (!resume || resume === 'cued')) {
+              if (data === 2 && !reloadingAfterLock && !retryWhenVisible && (!resume || resume === 'cued')) {
                 cancelPlaybackAttempt()
                 playing = false
                 if (ready && !resume) time(player.getCurrentTime(), player.getDuration())
                 report('paused')
               }
               if (data === 3 && resume === 'cued') resume = 'starting'
-              if (data === 0 && !resume) {
+              if (data === 0 && !resume && !reloadingAfterLock) {
                 playing = false
                 cancelPlaybackAttempt()
                 cancelAdvanceTimer()
@@ -234,6 +245,7 @@ export function SourcePlayer(props: Props) {
             }),
             onError: ({ data }) => callYouTube(() => {
               cancelAdvanceTimer()
+              if (reloadingAfterLock) { playbackBlocked(); return }
               cancelPlaybackAttempt()
               if (data === 153) { failYouTube(); return }
               if (resume && latest.current.active && latest.current.entry.id === entry.id) {
