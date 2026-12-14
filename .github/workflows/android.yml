@@ -149,6 +149,6 @@ jobs:
           checksum="$(dirname "$apk")/SHA256SUMS.txt"
           (cd "$(dirname "$apk")" && sha256sum --check SHA256SUMS.txt)
           tag="android-$version"
-          notes='YouTube odtwarza utwory i przechodzi do następnych przy zgaszonym ekranie. Android udostępnia kontrolki odtwarzania na ekranie blokady.'
+          notes='Dodano MixStream Wrapped i prywatne statystyki słuchania SoundCloud z synchronizacją na koncie.'
           gh release create "$tag" "$apk" "$checksum" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MixStream Android $version" --notes "$notes" --latest=false

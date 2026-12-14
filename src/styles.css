@@ -597,3 +597,5 @@ progress { width: 100%; accent-color: var(--accent); }
 .android-update-heading, .android-update-links { display: flex; align-items: center; gap: 8px; }
 .android-update-links { flex-wrap: wrap; margin-top: 12px; }
 .android-update-links a { color: var(--accent); }
+
+.wrapped-banner { margin-bottom: 12px; color: var(--accent); }

@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Android 1.0.4
+
+- Statystyki słuchania SoundCloud, prywatna historia zsynchronizowana na koncie i MixStream Wrapped.
+- Odtwarzanie automatyczne i losowe z playlist wlicza się do statystyk SoundCloud.
+
 ## Android 1.0.3
 
 - Odtwarzanie YouTube i przechodzenie do kolejnych utworów przy zgaszonym ekranie.
