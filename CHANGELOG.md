@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Windows 1.0.5
+
+- Naprawiono odtwarzanie podkładu muzycznego w MixStream Wrapped.
+
 ## Windows 1.0.4
 
 - Wrapped przewija plansze automatycznie i pokazuje postęp relacji.

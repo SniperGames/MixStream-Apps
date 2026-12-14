@@ -20,7 +20,7 @@ const defaults = Object.freeze({
   discordSource: true, discordProgress: true, discordPlaylistName: false, discordPlaylistButton: true,
 })
 const contentTypes = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css',
-  svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' }
+  svg: 'image/svg+xml', png: 'image/png', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json' }
 const mediaCommands = { 'media-play-pause': 'toggle', 'media-nexttrack': 'next', 'media-previoustrack': 'previous',
   'media-stop': 'pause', 'media-play': 'play', 'media-pause': 'pause' }
 
@@ -86,6 +86,7 @@ function installProtocol(profile) {
     "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
     "script-src 'self' https://www.youtube.com https://s.ytimg.com https://w.soundcloud.com",
     "style-src 'self' 'unsafe-inline'", "img-src 'self' https: data: blob:", "font-src 'self'",
+    "media-src 'self'",
     "connect-src 'self' " + supabase + " https://www.youtube.com https://soundcloud.com",
     'frame-src ' + providers.map(host => 'https://' + host).join(' '),
   ].join('; ')

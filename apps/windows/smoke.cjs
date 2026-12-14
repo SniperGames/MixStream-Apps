@@ -61,6 +61,36 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   await expect(page.getByText('Zsynchronizowano', { exact: true })).toBeVisible()
 }
 
+async function verifyWrappedAudio(page) {
+  await page.evaluate(() => {
+    localStorage.removeItem('mixstream.wrapped.sound')
+    const AudioElement = window.Audio
+    window.Audio = class extends AudioElement {
+      constructor(...args) {
+        super(...args)
+        window.testWrappedAudio = this
+      }
+    }
+  })
+  const readAudio = () => page.evaluate(() => {
+    const audio = window.testWrappedAudio
+    return audio && { time: audio.currentTime, paused: audio.paused, src: audio.currentSrc }
+  })
+  await page.getByRole('button', { name: 'Statystyki', exact: true }).click()
+  await page.getByRole('button', { name: 'Zobacz demonstrację', exact: true }).click()
+  const wrapped = page.getByRole('dialog')
+  await expect.poll(async () => (await readAudio())?.time ?? 0, { timeout: 10000 }).toBeGreaterThan(0.1)
+  assert.match((await readAudio()).src, /^https:\/\/io\.github\.snipergames\.mixstream\/assets\/wrapped-pulse-.*\.mp3$/)
+  await wrapped.getByRole('button', { name: 'Wycisz muzykę tła. Pulse Circuit', exact: true }).click()
+  await expect.poll(async () => (await readAudio())?.paused).toBe(true)
+  const stoppedAt = (await readAudio()).time
+  await wrapped.getByRole('button', { name: 'Włącz muzykę tła. Pulse Circuit', exact: true }).click()
+  await expect.poll(async () => (await readAudio())?.time ?? 0).toBeGreaterThan(stoppedAt + 0.1)
+  await wrapped.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await expect.poll(async () => (await readAudio())?.paused).toBe(true)
+  await page.getByRole('button', { name: 'Strona główna', exact: true }).click()
+}
+
 async function smoke() {
   const electron = await _electron.launch({ executablePath: resolve(process.argv[2]), timeout: 35000 })
   try {
@@ -75,6 +105,7 @@ async function smoke() {
     }))
     assert.ok(native.nodeDisabled)
     assert.equal(native.settings.crypto, true)
+    await verifyWrappedAudio(page)
     await page.getByRole('button', { name: 'Stwórz playlistę', exact: true }).click()
     await page.getByRole('dialog').getByRole('textbox').first().fill('Test instalatora Windows')
     await page.getByRole('dialog').getByRole('button', { name: /Zapisz|Utwórz/ }).click()
@@ -90,7 +121,7 @@ async function smoke() {
     await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
     assert.equal(await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false)
     assert.deepEqual(exceptions, [])
-    console.log('Installed Windows app, Google PKCE handoff and simulated session restore, local playlist, privacy default and tray verified')
+    console.log('Installed Windows app, Google PKCE handoff and simulated session restore, Wrapped audio, local playlist, privacy default and tray verified')
   } finally { await electron.close() }
 }
 smoke().catch(error => { console.error(error); process.exitCode = 1 })
