@@ -461,7 +461,9 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
   const androidEvents = useRef({ back: () => {}, loginError: () => {} })
   androidEvents.current = {
     back: () => {
-      if (modal) setModal(undefined)
+      const wrapped = document.querySelector('.wrapped-dialog[open]')
+      if (wrapped) wrapped.dispatchEvent(new Event('cancel', { cancelable: true }))
+      else if (modal) setModal(undefined)
       else if (open) setOpen(false)
       else if (expanded) setExpanded(false)
       else if (page === 'playlist') go('library')
@@ -758,7 +760,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
     go('playlist', id)
   }
   const listeningViewProps = {
-    account: !!accountId, listening, playlists, t, locateSettings: () => go('settings'),
+    account: !!accountId, musicPlaying: active || playerStatus === 'loading', listening, playlists, t, locateSettings: () => go('settings'),
     info, prime: primeListeningMetadata, queue: (song: Song) => queueTrack(song),
     play: (song: Song) => {
       const list = { ...makePlaylist(''), tracks: [makeEntry(song)] }
