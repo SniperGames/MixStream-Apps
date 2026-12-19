@@ -25,11 +25,15 @@ import { readTrackCache, writeTrackCache } from './track-cache'
 import { APP_NAME, Cover, Dialog, DragHandle, IconButton, Menu, PlatformTag, QueuePanel,
   SongLabel, type Translate } from './ui'
 
+import { SpotifyImportDialog } from './spotify-import-dialog'
+import { spotifyUrl } from './spotify-import'
+
 const ListeningView = lazy(() => import('./listening-ui'))
 
 type Page = 'stats' | 'home' | 'library' | 'history' | 'settings' | 'playlist' | 'privacy' | 'public' | 'public-playlist'
 type Modal = { type: 'playlist'; playlist?: Playlist } |
   { type: 'import'; destination?: string; queue?: boolean } |
+  { type: 'spotify-import'; destination?: string; initialLink?: string } |
   { type: 'transfer'; song: Song; playlist?: Playlist; entry?: Entry; move?: boolean } |
   { type: 'publish'; playlist: Playlist } |
   { type: 'delete'; playlist?: Playlist; local?: boolean }
@@ -632,7 +636,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
     else setModal({ type: 'publish', playlist: list })
   }
   function addImported(
-    items: SongInfo[], destination: string | undefined, toQueue: boolean, keepDuplicates: boolean, playlistUrl?: string,
+    items: SongInfo[], destination: string | undefined, toQueue: boolean, keepDuplicates: boolean, playlistUrl?: string, name?: string,
   ) {
     publish(items)
     const incoming = items.map(item => makeEntry(item.song))
@@ -645,7 +649,7 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
       setOpen(true)
       return newItems.length
     }
-    const list = stateRef.current.playlists.find(item => item.id === destination) ?? makePlaylist(t('Moja playlista','My playlist'))
+    const list = stateRef.current.playlists.find(item => item.id === destination) ?? makePlaylist(name || t('Moja playlista','My playlist'))
     const added = deduplicate(incoming, new Set(list.tracks.map(entry => songKey(entry.song))), keepDuplicates)
     const updated = { ...list, tracks: [...list.tracks, ...added] }
     if (playlistUrl) lastChecks.current.set(list.id + playlistUrl, Date.now())
@@ -1087,7 +1091,11 @@ function Workspace({ accountId, email }: { accountId?: string; email?: string })
         savePlaylist(list); go('playlist',list.id); setModal(undefined)
       }} />}
     {modal?.type === 'import' && <ImportDialog caps={caps} t={t} destination={modal.destination} queue={modal.queue} close={() => setModal(undefined)}
+      openSpotify={modal.queue ? undefined : initialLink => setModal({ type: 'spotify-import', destination: modal.destination, initialLink })}
       apply={(items, keep, url) => addImported(items, modal.destination, !!modal.queue, keep, url)} />}
+    {modal?.type === 'spotify-import' && <SpotifyImportDialog t={t} initialLink={modal.initialLink} available={caps.youtube}
+      close={() => setModal(undefined)} message={failure => message(failure, t)}
+      apply={(items, name, keep) => addImported(items, modal.destination, false, keep, undefined, name)} />}
     {modal?.type === 'transfer' && <TransferDialog t={t} song={modal.song} info={info(modal.song)}
       lists={playlists.filter(list => !modal.move || list.id !== modal.playlist?.id)} close={() => setModal(undefined)}
       move={modal.move} submit={id => transfer(modal.song, id, modal.playlist, modal.move ? modal.entry : undefined)} />}
@@ -1363,8 +1371,9 @@ function PlaylistDialog({ t, playlist, playlists, defaultCover, close, save }: {
   </Dialog>
 }
 
-function ImportDialog({ t, close, caps, destination, queue, apply }: {
-  t: Translate; close(): void; caps: Capabilities; destination?: string; queue?: boolean; apply(items: SongInfo[], keep: boolean, playlistUrl?: string): number
+function ImportDialog({ t, close, caps, destination, queue, openSpotify, apply }: {
+  t: Translate; close(): void; caps: Capabilities; destination?: string; queue?: boolean; openSpotify?(url?: string): void
+  apply(items: SongInfo[], keep: boolean, playlistUrl?: string): number
 }) {
   const [link, setLink] = useState('')
   const [keep, setKeep] = useState(false)
@@ -1377,6 +1386,7 @@ function ImportDialog({ t, close, caps, destination, queue, apply }: {
   useEffect(() => () => controller.current?.abort(), [])
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (openSpotify && spotifyUrl(link)) { openSpotify(link); return }
     const task = new AbortController()
     controller.current = task
     setBusy(true); setError(''); setSuccess(''); setProgress({ loaded: 0 })
@@ -1405,6 +1415,8 @@ function ImportDialog({ t, close, caps, destination, queue, apply }: {
           onChange={event => setLink(event.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={keep} disabled={busy} onChange={event => setKeep(event.target.checked)} />
         {t('Zachowaj duplikaty','Keep duplicates')}</label>
+      {openSpotify && <button className="button subtle" type="button" disabled={busy}
+        onClick={() => openSpotify(spotifyUrl(link) ? link : undefined)}>{t('Importuj ze Spotify', 'Import from Spotify')}</button>}
       <div ref={host} className="import-widget" />
       {busy && <div role="status" className="import-progress"><progress value={progress.total ? progress.loaded : undefined} max={progress.total} />
         {progress.loaded ? t('Sprawdzono: ','Checked: ') + progress.loaded + (progress.total ? ' / ' + progress.total : '') :
