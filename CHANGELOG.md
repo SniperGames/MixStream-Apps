@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Windows 1.0.7
+
+- Import ze Spotify z odsłuchem wersji YouTube i ręcznym zatwierdzaniem utworów.
+
 ## Windows 1.0.6
 
 - Wrapped pokazuje podsumowanie zapisanych odsłuchów. Usunięto demonstrację.
