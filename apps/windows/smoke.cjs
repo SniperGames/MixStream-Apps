@@ -63,11 +63,6 @@ async function verifyGoogleSignIn(electron, page, callbackUrl) {
   const stored = await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key), authStorageKey)
   assert.equal(JSON.parse(stored).user.id, accountId)
   assert.equal(await page.evaluate(key => window.mixstreamDesktop.storage.getItem(key + '-flows-code-verifier'), authStorageKey), null)
-  await page.evaluate(({ accountId, trackKey, metadata }) => {
-    localStorage.setItem('mixstream.track-details.v1.' + accountId, JSON.stringify({
-      [trackKey]: { value: metadata, savedAt: Date.now() },
-    }))
-  }, { accountId, trackKey: history.trackKey, metadata: history.metadata })
   await page.reload()
   await expect(page.getByText('Zsynchronizowano', { exact: true })).toBeVisible()
 }
@@ -91,11 +86,12 @@ async function verifyWrappedAudio(page) {
   await page.getByRole('button', { name: 'Odkryj swój Wrapped', exact: true }).click()
   const wrapped = page.getByRole('dialog')
   await expect.poll(async () => (await readAudio())?.time ?? 0, { timeout: 10000 }).toBeGreaterThan(0.1)
-  assert.match((await readAudio()).src, /^https:\/\/io\.github\.snipergames\.mixstream\/assets\/wrapped-pulse-.*\.mp3$/)
-  await wrapped.getByRole('button', { name: 'Wycisz muzykę tła. Pulse Circuit', exact: true }).click()
+  // Without track metadata, the account history selects the default daytime theme.
+  assert.match((await readAudio()).src, /^https:\/\/io\.github\.snipergames\.mixstream\/assets\/wrapped-theme-.*\.mp3$/)
+  await wrapped.getByRole('button', { name: 'Wycisz muzykę tła. Night Transit', exact: true }).click()
   await expect.poll(async () => (await readAudio())?.paused).toBe(true)
   const stoppedAt = (await readAudio()).time
-  await wrapped.getByRole('button', { name: 'Włącz muzykę tła. Pulse Circuit', exact: true }).click()
+  await wrapped.getByRole('button', { name: 'Włącz muzykę tła. Night Transit', exact: true }).click()
   await expect.poll(async () => (await readAudio())?.time ?? 0).toBeGreaterThan(stoppedAt + 0.1)
   await wrapped.getByRole('button', { name: 'Zamknij', exact: true }).click()
   await expect.poll(async () => (await readAudio())?.paused).toBe(true)
